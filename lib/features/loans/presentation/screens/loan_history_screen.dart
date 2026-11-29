@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -30,17 +31,17 @@ class LoanHistoryScreen extends ConsumerWidget {
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
             child: Row(
               children: [
-                for (final f in LoanHistoryFilter.values) ...[
-                  ChoiceChip(
+                for (final (i, f) in LoanHistoryFilter.values.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  _FilterPill(
                     key: ValueKey('history-filter-${f.name}'),
-                    label: Text(f.label),
+                    label: f.label,
                     selected: f == selected,
-                    onSelected: (_) => controller.select(f),
+                    onTap: () => controller.select(f),
                   ),
-                  const SizedBox(width: 8),
                 ],
               ],
             ),
@@ -48,6 +49,7 @@ class LoanHistoryScreen extends ConsumerWidget {
           Expanded(
             child: switch (state) {
               AsyncValue(:final value?) => RefreshIndicator(
+                color: BrandColors.primary,
                 onRefresh: controller.refresh,
                 child: value.items.isEmpty
                     ? _FillScrollable(
@@ -63,6 +65,7 @@ class LoanHistoryScreen extends ConsumerWidget {
                     : _list(context, value, now, controller),
               ),
               AsyncValue(:final error?) => RefreshIndicator(
+                color: BrandColors.primary,
                 onRefresh: controller.refresh,
                 child: _FillScrollable(
                   child: EmptyState(
@@ -71,14 +74,17 @@ class LoanHistoryScreen extends ConsumerWidget {
                     message: error is Failure
                         ? error.message
                         : 'Something went wrong. Please try again.',
-                    action: FilledButton.tonal(
+                    action: FilledButton(
                       onPressed: controller.refresh,
+                      style: BrandButtons.primary(),
                       child: const Text('Try again'),
                     ),
                   ),
                 ),
               ),
-              _ => const Center(child: CircularProgressIndicator()),
+              _ => const Center(
+                child: CircularProgressIndicator(color: BrandColors.primary),
+              ),
             },
           ),
         ],
@@ -104,7 +110,8 @@ class LoanHistoryScreen extends ConsumerWidget {
             child: TextButton.icon(
               key: const ValueKey('history-load-more-retry'),
               onPressed: controller.loadMore,
-              icon: const Icon(Icons.refresh),
+              style: BrandButtons.inline(BrandColors.primary),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text("Couldn't load more. Try again"),
             ),
           );
@@ -116,7 +123,9 @@ class LoanHistoryScreen extends ConsumerWidget {
           );
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: CircularProgressIndicator(color: BrandColors.primary),
+            ),
           );
         }
         final loan = loans[i];
@@ -127,6 +136,55 @@ class LoanHistoryScreen extends ConsumerWidget {
           onTap: () => context.push(myLoanLocation(loan.id)),
         );
       },
+    );
+  }
+}
+
+/// A status filter in the brand's pill style: solid blue when selected,
+/// grey otherwise.
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? BrandColors.primary : BrandColors.field,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: ConstrainedBox(
+            // Still a full-size tap target.
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: brandText(
+                    13,
+                    weight: FontWeight.w600,
+                    color: selected ? Colors.white : BrandColors.muted,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
