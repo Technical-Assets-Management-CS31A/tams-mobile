@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/time_format.dart';
 import '../../domain/entities/loan_detail.dart';
 
 /// A row of My Loans or Loan History: the item, who has it and where, its
 /// live status, and the countdown to when it is due back (grace included).
 /// A closed loan says when it ended instead.
+///
+/// In the login screen's flat style, like the freeze banner: a white card
+/// with a hairline (red while urgent), a status-tinted item tile beside the
+/// title, the status as a pill, and the countdown in a tinted panel.
 class LoanCard extends StatelessWidget {
   const LoanCard({
     super.key,
@@ -18,46 +23,80 @@ class LoanCard extends StatelessWidget {
   final DateTime now;
   final VoidCallback? onTap;
 
+  static final _radius = BorderRadius.circular(16);
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final status = loan.liveStatus(now);
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
+    final (color, _) = statusColors(status);
     final who = [
       loan.assetCode,
       if (loan.borrower case final b?)
         loan.sectionCode == null ? b : '$b (${loan.sectionCode})',
     ].where((s) => s.isNotEmpty).join(' · ');
+    final detail = brandText(
+      13,
+      color: BrandColors.muted,
+    ).copyWith(height: 1.35);
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: _radius,
+        side: BorderSide(
+          color: status.isUrgent
+              ? BrandColors.error.withValues(alpha: 0.25)
+              : BrandColors.line,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _ItemTile(color: color),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Wraps rather than cuts off.
                         Text(
                           loan.assetName.isEmpty ? loan.loanNo : loan.assetName,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: brandText(
+                            16,
+                            weight: FontWeight.w600,
+                            ls: -0.3,
+                          ).copyWith(height: 1.3),
                         ),
-                        if (who.isNotEmpty) Text(who, style: muted),
-                        if (loan.room case final room?)
-                          Text(room, style: muted),
+                        if (who.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(who, style: detail),
+                        ],
+                        if (loan.room case final room?) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 1),
+                                child: Icon(
+                                  Icons.meeting_room_outlined,
+                                  size: 15,
+                                  color: BrandColors.faint,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(child: Text(room, style: detail)),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -65,15 +104,17 @@ class LoanCard extends StatelessWidget {
                   LiveStatusChip(status: status),
                 ],
               ),
-              if (_countdown(context, status) case final countdown?) ...[
-                const SizedBox(height: 12),
+              if (_countdown(status) case final countdown?) ...[
+                const SizedBox(height: 14),
                 countdown,
               ],
-              if (_transit(context, status) case final transit?) ...[
-                const SizedBox(height: 8),
+              if (_transit(status) case final transit?) ...[
+                const SizedBox(height: 10),
                 transit,
               ],
-              if (_ended(context) case final ended?) ...[
+              if (_ended() case final ended?) ...[
+                const SizedBox(height: 14),
+                const Divider(height: 1, thickness: 1, color: BrandColors.line),
                 const SizedBox(height: 12),
                 ended,
               ],
@@ -84,21 +125,20 @@ class LoanCard extends StatelessWidget {
     );
   }
 
-  /// "Due in 1 h 05 min", or "Overdue by 12:04" once past due.
-  Widget? _countdown(BuildContext context, LoanLiveStatus status) {
+  /// "Due in 1 h 05 min", or "Overdue by 12:04" once past due, in a panel
+  /// tinted by urgency.
+  Widget? _countdown(LoanLiveStatus status) {
     final due = loan.dueAt;
     final left = loan.dueIn(now);
     if (!loan.isOpen || due == null || left == null) return null;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final overdue = status == LoanLiveStatus.overdue;
     // Under 15 minutes left: time to remind the class.
     final soon = !overdue && left < const Duration(minutes: 15);
-    final color = overdue
-        ? colors.error
+    final (color, background) = overdue
+        ? (BrandColors.error, BrandColors.errorBg)
         : soon
-        ? colors.tertiary
-        : colors.primary;
+        ? (BrandColors.warning, BrandColors.warningBg)
+        : (BrandColors.primary, BrandColors.primary.withValues(alpha: 0.06));
 
     final grace = loan.graceMinutes;
     final classEnds = loan.classEndsAt;
@@ -112,42 +152,59 @@ class LoanCard extends StatelessWidget {
               'includes $grace min grace',
           ].join(' · ');
 
-    return Row(
-      children: [
-        Icon(overdue ? Icons.alarm : Icons.timer_outlined, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                overdue
-                    ? 'Overdue by ${formatCountdown(left)}'
-                    : 'Due in ${formatCountdown(left)}',
-                key: ValueKey('countdown-${loan.id}'),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              Text(
-                detail,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            overdue ? Icons.alarm_rounded : Icons.timer_outlined,
+            size: 20,
+            color: color,
           ),
-        ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  overdue
+                      ? 'Overdue by ${formatCountdown(left)}'
+                      : 'Due in ${formatCountdown(left)}',
+                  key: ValueKey('countdown-${loan.id}'),
+                  style:
+                      brandText(
+                        15,
+                        weight: FontWeight.w700,
+                        color: color,
+                        ls: -0.2,
+                      ).copyWith(
+                        height: 1.3,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  detail,
+                  style: brandText(
+                    12.5,
+                    color: BrandColors.muted,
+                  ).copyWith(height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   /// For a closed loan: "Checked out 18 Nov, 1:00 PM · returned 3:05 PM".
-  Widget? _ended(BuildContext context) {
+  Widget? _ended() {
     if (loan.isOpen) return null;
-    final theme = Theme.of(context);
     final out = loan.checkedOutAt;
     String sameDay(DateTime at) =>
         DateUtils.isSameDay(at.toLocal(), out.toLocal())
@@ -165,36 +222,99 @@ class LoanCard extends StatelessWidget {
       'CANCELLED' => 'cancelled',
       _ => null,
     };
-    return Text(
-      ['Checked out ${formatDateTime(out, now: now)}', ?end].join(' · '),
-      key: ValueKey('ended-${loan.id}'),
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 1),
+          child: Icon(
+            Icons.schedule_rounded,
+            size: 15,
+            color: BrandColors.faint,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            ['Checked out ${formatDateTime(out, now: now)}', ?end].join(' · '),
+            key: ValueKey('ended-${loan.id}'),
+            style: brandText(
+              13,
+              color: BrandColors.muted,
+            ).copyWith(height: 1.35),
+          ),
+        ),
+      ],
     );
   }
 
   /// While in transit: how long the student has left to tap in at the room.
-  Widget? _transit(BuildContext context, LoanLiveStatus status) {
+  Widget? _transit(LoanLiveStatus status) {
     final deadline = loan.transitDeadlineAt;
     if (status != LoanLiveStatus.inTransit || deadline == null) return null;
     final left = deadline.difference(now);
-    final theme = Theme.of(context);
-    return Text(
-      left.isNegative
-          ? 'Not checked in at the room in time'
-          : 'Check in at the room within ${formatCountdown(left)}',
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: left.isNegative
-            ? theme.colorScheme.error
-            : theme.colorScheme.onSurfaceVariant,
-      ),
+    final late = left.isNegative;
+    final color = late ? BrandColors.error : BrandColors.muted;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(
+            late ? Icons.error_outline_rounded : Icons.directions_walk_rounded,
+            size: 15,
+            color: late ? BrandColors.error : BrandColors.faint,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            late
+                ? 'Not checked in at the room in time'
+                : 'Check in at the room within ${formatCountdown(left)}',
+            style: brandText(13, color: color).copyWith(height: 1.35),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// At Counter, In Transit, Verified in Room, Overdue..., coloured by
-/// urgency.
+/// The item's tile, tinted with the status colour, so closed loans read
+/// grey and urgent ones red at a glance.
+class _ItemTile extends StatelessWidget {
+  const _ItemTile({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 44,
+    height: 44,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(Icons.inventory_2_outlined, size: 22, color: color),
+  );
+}
+
+/// The foreground and background for [status]: red while urgent, amber in
+/// transit, green once in the room, brand blue at the counter, grey once
+/// closed.
+(Color, Color) statusColors(LoanLiveStatus status) => switch (status) {
+  _ when status.isUrgent => (BrandColors.error, BrandColors.errorBg),
+  LoanLiveStatus.inTransit => (BrandColors.warning, BrandColors.warningBg),
+  LoanLiveStatus.verifiedInRoom => (BrandColors.success, BrandColors.successBg),
+  LoanLiveStatus.atCounter => (
+    BrandColors.primary,
+    BrandColors.primary.withValues(alpha: 0.1),
+  ),
+  _ => (BrandColors.muted, BrandColors.field),
+};
+
+/// At Counter, In Transit, Verified in Room, Overdue..., as a brand pill
+/// coloured by urgency.
 class LiveStatusChip extends StatelessWidget {
   const LiveStatusChip({super.key, required this.status});
 
@@ -202,30 +322,7 @@ class LiveStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final (bg, fg) = switch (status) {
-      _ when status.isUrgent => (c.errorContainer, c.onErrorContainer),
-      LoanLiveStatus.inTransit => (c.tertiaryContainer, c.onTertiaryContainer),
-      LoanLiveStatus.verifiedInRoom => (
-        c.primaryContainer,
-        c.onPrimaryContainer,
-      ),
-      LoanLiveStatus.atCounter => (
-        c.secondaryContainer,
-        c.onSecondaryContainer,
-      ),
-      _ => (c.surfaceContainerHighest, c.onSurfaceVariant),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        status.label,
-        style: TextStyle(color: fg, fontWeight: FontWeight.w600),
-      ),
-    );
+    final (color, background) = statusColors(status);
+    return BrandPill(status.label, color: color, background: background);
   }
 }
