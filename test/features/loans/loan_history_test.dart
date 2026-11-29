@@ -288,6 +288,17 @@ void main() {
       ]);
 
       offline = false;
+      await tester.scrollUntilVisible(
+        retry,
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(retry);
       await tester.pumpAndSettle();
       expect(retry, findsNothing);
