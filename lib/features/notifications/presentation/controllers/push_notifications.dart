@@ -13,6 +13,7 @@ import '../../../loans/presentation/controllers/loan_detail_provider.dart';
 import '../../../splash/presentation/controllers/app_ready_provider.dart';
 import '../../data/push_messaging.dart';
 import '../../domain/push_destination.dart';
+import 'device_token_sync.dart';
 
 /// Shows in-app snackbars from outside the widget tree (foreground pushes).
 final scaffoldMessengerKeyProvider =
@@ -28,7 +29,8 @@ const foregroundPushDuration = Duration(seconds: 10);
 /// - tapping a notification (app in background or terminated) opens the
 ///   screen for its type, after the splash and sign-in if needed;
 /// - a push that arrives in the foreground shows as a snackbar with "View";
-/// - once signed in, asks for notification permission and registers with FCM.
+/// - once signed in, asks for notification permission, registers with FCM
+///   and sends the push ID to the backend ([DeviceTokenSync]).
 class PushNotifications {
   PushNotifications(this._ref);
 
@@ -55,7 +57,12 @@ class PushNotifications {
     // Only signed-in staff get pushes, so ask for permission then rather
     // than on the login screen.
     _ref.listen(authControllerProvider, (_, auth) {
-      if (auth.value == null) return;
+      final user = auth.value;
+      if (user == null) {
+        _ref.read(deviceTokenSyncProvider).signedOut();
+        return;
+      }
+      _ref.read(deviceTokenSyncProvider).signedIn(user.id ?? user.email);
       unawaited(_register());
       if (_unreadOpenedNotice case final id?) {
         _unreadOpenedNotice = null;
@@ -195,11 +202,9 @@ class PushNotifications {
     }
   }
 
-  void _onRegistered(String id) {
-    // TODO: send to the backend's device_tokens (PRD 7.3) once it has an
-    // endpoint for it; until then pushes can only be sent to this ID by hand.
-    debugPrint('Registered for push notifications: $id');
-  }
+  // Not logged: the ID is a push credential.
+  void _onRegistered(String id) =>
+      _ref.read(deviceTokenSyncProvider).tokenChanged(id);
 
   void dispose() {
     for (final s in _subscriptions) {

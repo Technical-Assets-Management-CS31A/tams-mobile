@@ -38,6 +38,25 @@ void main() {
     expect(output, contains('/auth/login'));
   });
 
+  test('masks the push ID sent to /device-tokens', () async {
+    final dio = fakeDio(
+      FakeHttpAdapter(body: {'id': 'd-1', 'platform': 'ANDROID'}),
+    )..interceptors.add(RedactingLogInterceptor());
+
+    await dio.post(
+      '/device-tokens',
+      data: {'token': 'push-FID-123', 'platform': 'ANDROID'},
+    );
+    await dio.post(
+      '/device-tokens/unregister',
+      data: {'token': 'push-FID-123'},
+    );
+
+    final output = logs.join('\n');
+    expect(output, isNot(contains('push-FID-123')));
+    expect(output, contains('ANDROID'));
+  });
+
   test('masks secrets nested inside lists and maps', () async {
     final dio = fakeDio(
       FakeHttpAdapter(

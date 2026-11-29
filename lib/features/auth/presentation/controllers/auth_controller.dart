@@ -8,6 +8,7 @@ import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/token_provider.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../../../core/utils/jwt.dart';
+import '../../../notifications/presentation/controllers/device_token_sync.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/entities/user_role.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -112,8 +113,11 @@ class AuthController extends AsyncNotifier<User?> {
     });
   }
 
-  /// Signs out right away; clearing storage can't keep the user signed in.
+  /// Signs out; clearing storage can't keep the user signed in. First tells
+  /// the backend to stop pushing to this phone, which needs the session, so
+  /// it can take up to [DeviceTokenSync.unregisterTimeout].
   Future<void> logout() async {
+    await ref.read(deviceTokenSyncProvider).unregister();
     state = const AsyncData(null);
     ref.read(authTokenProvider.notifier).clear();
     await _clearStorage();
