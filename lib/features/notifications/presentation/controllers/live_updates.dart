@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/token_provider.dart';
 import '../../../../core/utils/clock.dart';
@@ -144,7 +145,7 @@ class LiveUpdates {
     final expiry = token == null ? null : jwtExpiry(token);
     final now = _ref.read(clockProvider)();
     if (expiry != null && expiry.isBefore(now.add(_renewWithin))) {
-      await _ref.read(dioProvider).get<Object?>('/auth/me');
+      await _ref.read(dioProvider).get<Object?>(ApiConstants.mePath);
       token = _ref.read(authTokenProvider);
     }
     if (token == null) throw StateError('Signed out.');
