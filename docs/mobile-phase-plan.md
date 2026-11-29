@@ -53,7 +53,7 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
 - [x] My Loans: open loans the instructor approved, from `GET /loans?approvedBy=me&status=open`
 - [x] Live status per loan: At Counter, In Transit, Verified in Room, Anomaly, Overdue, Missing
 - [x] Countdown to the due time, urgent loans listed first
-- [x] My Loans reloads every minute, on loan-related pushes and when the app comes back to the foreground
+- [x] My Loans reloads on live loan events, on loan-related pushes and when the app comes back to the foreground
 - [x] Loan detail: checkout photo, room, class length, due time including grace period, approval ledger
 - [x] Alerts list from `GET /notifications`, with paging
 - [x] Alert types: late arrival warning, anomaly (wrong room / transit timeout), overdue, missing
@@ -66,10 +66,10 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
 - [x] Freeze banner also shown on My Loans (PRD 6.6)
 - [x] Loan History from My Loans: every loan the instructor approved, newest first, filtered by All / Open / Returned / Missing / Cancelled, with paging (FR-2.5)
 - [x] Decided: SignalR live updates (PRD 6.1). The app connects to `/hubs/live` while signed in and reloads Approvals, Alerts and My Loans when an event arrives, and everything after a reconnect. The PRD already says SignalR, so it needs no change.
-- [ ] **Reload My Loans on `loan.created` and `asset.statusChanged`, then drop the 1-minute poll.** No longer blocked: since 2026-11-27 the hub also sends both events to the approving instructor's `user:{id}` group (event coordinator for event loans), so a room check-in (In Transit → Verified in Room) can show without the poll.
-  - [ ] Add both events to `liveEvents` in `live_updates.dart` and reload My Loans (and an open loan detail) when either arrives. `asset.statusChanged` carries only `assetId`, `oldStatus`, `newStatus` and `roomId`, not a loan id, so reload the list rather than patch one loan
-  - [ ] Remove `MyLoansScreen.pollEvery`, or make it much longer as a fallback for a dropped socket
-  - [ ] Fix the comments in `live_updates.dart` and `my_loans_screen.dart` that say these events are staff-only
+- [x] **Reload My Loans on `loan.created` and `asset.statusChanged`, then drop the 1-minute poll.** No longer blocked: since 2026-11-27 the hub also sends both events to the approving instructor's `user:{id}` group (event coordinator for event loans), so a room check-in (In Transit → Verified in Room) can show without the poll.
+  - [x] Add both events to `liveEvents` in `live_updates.dart` and reload My Loans (and an open loan detail) when either arrives. `asset.statusChanged` carries only `assetId`, `oldStatus`, `newStatus` and `roomId`, not a loan id, so reload the list rather than patch one loan
+  - [x] Remove `MyLoansScreen.pollEvery`. No fallback poll: the app already reloads everything when the hub reconnects and when it comes back to the foreground
+  - [x] Fix the comments in `live_updates.dart` and `my_loans_screen.dart` that say these events are staff-only
 
 ## Phase 4 – Offline QR audit (Sprint 4: F7, US-13, US-14)
 
