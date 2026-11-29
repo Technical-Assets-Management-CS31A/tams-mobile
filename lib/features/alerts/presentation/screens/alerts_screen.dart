@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../routing/locations.dart';
@@ -49,8 +50,14 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     final state = ref.watch(alertsControllerProvider);
     final now = ref.watch(clockProvider)();
 
+    // White like the shell header above it, as on Approvals and My Loans.
+    return ColoredBox(color: Colors.white, child: _body(state, now));
+  }
+
+  Widget _body(AsyncValue<AlertsFeed> state, DateTime now) {
     return switch (state) {
       AsyncValue(:final value?) => RefreshIndicator(
+        color: BrandColors.primary,
         onRefresh: _controller.refresh,
         child: value.items.isEmpty
             ? const _FillScrollable(
@@ -65,6 +72,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
             : _list(value, now),
       ),
       AsyncValue(:final error?) => RefreshIndicator(
+        color: BrandColors.primary,
         onRefresh: _controller.refresh,
         child: _FillScrollable(
           child: EmptyState(
@@ -73,14 +81,17 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
             message: error is Failure
                 ? error.message
                 : 'Something went wrong. Please try again.',
-            action: FilledButton.tonal(
+            action: FilledButton(
               onPressed: _controller.refresh,
+              style: BrandButtons.primary(),
               child: const Text('Try again'),
             ),
           ),
         ),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const Center(
+        child: CircularProgressIndicator(color: BrandColors.primary),
+      ),
     };
   }
 
@@ -99,7 +110,9 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
           );
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: CircularProgressIndicator(color: BrandColors.primary),
+            ),
           );
         }
         final alert = alerts[i];
