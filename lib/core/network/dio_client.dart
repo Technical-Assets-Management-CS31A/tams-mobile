@@ -16,7 +16,7 @@ final dioProvider = Provider<Dio>((ref) {
       headers: {'Accept': 'application/json'},
     ),
   );
-  final refresher = TokenRefresher(ref, dio);
+  final refresher = ref.watch(tokenRefresherProvider);
 
   dio.interceptors.add(
     InterceptorsWrapper(
@@ -47,7 +47,7 @@ final dioProvider = Provider<Dio>((ref) {
         } else {
           String? token;
           try {
-            token = await refresher.renew(current);
+            token = await refresher.renew(dio, current);
           } on DioException {
             return handler.next(err);
           } catch (e) {
