@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:tams_mobile/routing/app_router.dart';
+import 'package:tams_mobile/routing/locations.dart';
 
 const _tabs = ['/approvals', '/loans', '/alerts', '/audit'];
 
@@ -109,6 +110,25 @@ void main() {
           }
         }
       }
+    });
+
+    test('every role can open its profile', () {
+      for (final role in UserRole.values) {
+        expect(
+          authRedirect(
+            ready: true,
+            loggedIn: true,
+            location: profileLocation,
+            role: role,
+          ),
+          isNull,
+          reason: '$role',
+        );
+      }
+      expect(
+        authRedirect(ready: true, loggedIn: false, location: profileLocation),
+        '/login',
+      );
     });
   });
 }

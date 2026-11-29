@@ -3,16 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../routing/locations.dart';
 import '../../../alerts/presentation/controllers/alerts_controller.dart';
 import '../../../approvals/presentation/controllers/approvals_controller.dart';
-import '../../../audit/presentation/controllers/audit_providers.dart';
 import '../../../audit/presentation/controllers/audit_sync_controller.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../loans/presentation/controllers/loan_detail_provider.dart';
 import '../../../notifications/presentation/controllers/live_updates.dart';
 import '../widgets/shell_header.dart';
-import '../widgets/sign_out_sheet.dart';
 
 /// One bottom-navigation tab. Order matches the shell route's branches.
 class ShellTab {
@@ -84,7 +83,6 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   late final AppLifecycleListener _lifecycle;
-  bool _signingOut = false;
 
   @override
   void initState() {
@@ -126,11 +124,21 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
 
     ref.listen(auditSyncControllerProvider, (_, _) {});
-    final role = ref.watch(
-      authControllerProvider.select((s) => s.value?.role ?? UserRole.unknown),
-    );
-    final visible = visibleTabs(role);
+    // Null until the session has loaded.
+    final role = ref.watch(authControllerProvider.select((s) => s.value?.role));
+    final visible = visibleTabs(role ?? UserRole.unknown);
     final selected = visible.indexOf(index);
+    // The role changed (the profile screen loads it) and took this tab
+    // with it. The router's redirect only runs on navigation, not when the
+    // profile is popped, so move to the role's home tab here. Only once the
+    // shell is on top again, so the profile doesn't close under the user.
+    if (role != null &&
+        selected < 0 &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) navigationShell.goBranch(visible.first);
+      });
+    }
 
     final tab = shellTabs[index];
 
@@ -146,8 +154,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               badge: tab == alertsTab && unread > 0
                   ? '${unread > 99 ? '99+' : unread} unread'
                   : null,
-              onSignOut: _confirmSignOut,
-              signingOut: _signingOut,
+              onProfile: () => context.push(profileLocation),
             ),
             Expanded(
               // The header already sits below the status bar.
@@ -179,36 +186,6 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
       ),
     );
-  }
-
-  Future<void> _confirmSignOut() async {
-    final email = ref.read(authControllerProvider).value?.email;
-    final unsynced = await _unsyncedScans();
-    if (!mounted) return;
-    final confirmed = await showSignOutSheet(
-      context,
-      email: email,
-      unsyncedScans: unsynced,
-    );
-    if (!confirmed || !mounted) return;
-    // Telling the backend first can take a few seconds on a slow network.
-    setState(() => _signingOut = true);
-    try {
-      // Router redirect sends us back to /login once state is null.
-      await ref.read(authControllerProvider.notifier).logout();
-    } finally {
-      if (mounted) setState(() => _signingOut = false);
-    }
-  }
-
-  Future<int> _unsyncedScans() async {
-    if (ref.read(auditUserIdProvider) == null) return 0;
-    try {
-      final store = await ref.read(auditStoreProvider.future);
-      return await store.unsyncedCount();
-    } catch (_) {
-      return 0;
-    }
   }
 
   /// The Alerts icon carries the unread count.

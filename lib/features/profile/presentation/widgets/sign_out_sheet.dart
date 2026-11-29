@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Asks the user to confirm before signing out, so a stray tap on the app
-/// bar button doesn't end the session. Returns true only if they confirmed.
+/// Asks the user to confirm before signing out, so a stray tap on the
+/// profile's button doesn't end the session. Returns true only if they
+/// confirmed.
 Future<bool> showSignOutSheet(
   BuildContext context, {
   String? email,

@@ -17,3 +17,6 @@ String auditScanLocation(String localAuditId) =>
 
 String auditSummaryLocation(String localAuditId) =>
     '/audit/summary/${Uri.encodeComponent(localAuditId)}';
+
+/// The signed-in account and Sign out, over the whole shell.
+const profileLocation = '/profile';

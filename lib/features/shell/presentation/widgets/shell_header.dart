@@ -5,7 +5,7 @@ import '../../../../core/widgets/reveal.dart';
 
 /// Top of the signed-in shell, in the login screen's style: the current
 /// tab's title with an optional [badge] pill and a short line under it,
-/// and a sign-out button beside them.
+/// and a profile button beside them.
 ///
 /// Eases in on first show, and the title slides across when the tab
 /// changes. Both are skipped when the user has turned animations off.
@@ -14,17 +14,15 @@ class ShellHeader extends StatefulWidget {
     super.key,
     required this.title,
     required this.subtitle,
-    required this.onSignOut,
+    required this.onProfile,
     this.badge,
-    this.signingOut = false,
   });
 
   final String title;
   final String subtitle;
-  final VoidCallback onSignOut;
 
-  /// Sign out is under way: the button shows progress and can't be tapped.
-  final bool signingOut;
+  /// Opens the profile screen, where the user signs out.
+  final VoidCallback onProfile;
 
   /// Short status beside the title, such as "2 unread". Hidden when null.
   final String? badge;
@@ -77,7 +75,7 @@ class _ShellHeaderState extends State<ShellHeader>
                 child: Reveal(
                   parent: _intro,
                   start: 0,
-                  // Centres the title's first line on the sign-out button.
+                  // Centres the title's first line on the profile button.
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: AnimatedSwitcher(
@@ -102,26 +100,16 @@ class _ShellHeaderState extends State<ShellHeader>
                 parent: _intro,
                 start: 0.15,
                 child: IconButton(
-                  tooltip: 'Sign out',
-                  onPressed: widget.signingOut ? null : widget.onSignOut,
+                  tooltip: 'Profile',
+                  onPressed: widget.onProfile,
                   style: IconButton.styleFrom(
                     backgroundColor: BrandColors.field,
-                    disabledBackgroundColor: BrandColors.field,
                     foregroundColor: BrandColors.muted,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: widget.signingOut
-                      ? const SizedBox.square(
-                          key: Key('signing-out'),
-                          dimension: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: BrandColors.muted,
-                          ),
-                        )
-                      : const Icon(Icons.logout_rounded, size: 20),
+                  icon: const Icon(Icons.person_outline_rounded, size: 20),
                 ),
               ),
             ],
