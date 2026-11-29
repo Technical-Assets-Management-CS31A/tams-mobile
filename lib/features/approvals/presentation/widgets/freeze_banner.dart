@@ -5,8 +5,8 @@ import '../../domain/entities/pending_approval.dart';
 
 /// Shown while staff have frozen my approval rights (FR-2.3, US-06): names
 /// the item and student behind each freeze, and what clears it. On
-/// Pending Approvals and My Loans (PRD 6.6); My Loans shows the header
-/// only.
+/// Pending Approvals and My Loans (PRD 6.6); My Loans leaves out the
+/// freezes whose loan it already lists.
 ///
 /// In the login screen's flat style: a white card with a red hairline, a
 /// lock tile beside the title, one row per freeze with its reason as a
@@ -16,7 +16,6 @@ class FreezeBanner extends StatelessWidget {
     super.key,
     required this.freezes,
     this.canStillDecline = false,
-    this.showLoans = true,
   });
 
   /// Newest first. May be empty when the server sent no details.
@@ -25,13 +24,8 @@ class FreezeBanner extends StatelessWidget {
   /// Says that declining still works; true on Pending Approvals.
   final bool canStillDecline;
 
-  /// Lists the loans behind the freeze. False on My Loans, which already
-  /// shows those loans under the banner.
-  final bool showLoans;
-
   @override
   Widget build(BuildContext context) {
-    final freezes = showLoans ? this.freezes : const <ApprovalFreeze>[];
     return Container(
       key: const Key('freeze-banner'),
       decoration: BoxDecoration(

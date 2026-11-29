@@ -9,6 +9,7 @@ import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../../routing/locations.dart';
+import '../../../approvals/domain/entities/pending_approval.dart';
 import '../../../approvals/presentation/controllers/approvals_controller.dart';
 import '../../../approvals/presentation/widgets/freeze_banner.dart';
 import '../../domain/entities/loan_detail.dart';
@@ -83,9 +84,7 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
                 if (approvals != null && approvals.frozen) ...[
                   const SizedBox(height: 8),
                   FreezeBanner(
-                    freezes: approvals.freezes,
-                    // The loans themselves are listed below.
-                    showLoans: false,
+                    freezes: _unlisted(approvals.freezes, state.value?.items),
                   ),
                 ],
                 Align(
@@ -105,6 +104,19 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
         ],
       ),
     );
+  }
+
+  /// The [freezes] whose loan isn't among [loans], so a loan listed below
+  /// isn't named twice, but a returned one (the 4th late arrival) still is.
+  static List<ApprovalFreeze> _unlisted(
+    List<ApprovalFreeze> freezes,
+    List<LoanDetail>? loans,
+  ) {
+    final listed = {...?loans?.map((l) => l.id)};
+    return [
+      for (final f in freezes)
+        if (!listed.contains(f.loanId)) f,
+    ];
   }
 
   Widget _body(AsyncValue<LoansPage> state, DateTime now) {
