@@ -89,6 +89,8 @@ RemoteMessage _push(String type, {String? title = 'Title', String? body}) =>
 
 /// Loan details fail at once, so the screen settles without the network.
 class _NoLoans implements LoansRepository {
+  final detailCalls = <String>[];
+
   @override
   Future<LoansPage> myOpenLoans() async =>
       throw const Failure('Offline in tests.');
@@ -100,8 +102,10 @@ class _NoLoans implements LoansRepository {
   }) async => throw const Failure('Offline in tests.');
 
   @override
-  Future<LoanDetail> detail(String id) async =>
-      throw const Failure('Offline in tests.');
+  Future<LoanDetail> detail(String id) async {
+    detailCalls.add(id);
+    throw const Failure('Offline in tests.');
+  }
 }
 
 RemoteMessage _notice({String? loanId = 'loan-7'}) => RemoteMessage(
@@ -123,6 +127,7 @@ class _Harness {
     this.messaging,
     this.approvals,
     this.alerts,
+    this.loans,
   );
 
   final ProviderContainer container;
@@ -130,6 +135,7 @@ class _Harness {
   final _FakeMessaging messaging;
   final FakeApprovalsRepository approvals;
   final FakeAlertsRepository alerts;
+  final _NoLoans loans;
 
   String get location => router.routerDelegate.currentConfiguration.uri.path;
 }
@@ -145,6 +151,7 @@ Future<_Harness> _pump(
   addTearDown(messaging.close);
   final approvals = FakeApprovalsRepository();
   final alerts = FakeAlertsRepository();
+  final loans = _NoLoans();
   final rootKey = GlobalKey<NavigatorState>();
   final router = GoRouter(
     navigatorKey: rootKey,
@@ -168,7 +175,7 @@ Future<_Harness> _pump(
       routerProvider.overrideWithValue(router),
       approvalsRepositoryProvider.overrideWithValue(approvals),
       alertsRepositoryProvider.overrideWithValue(alerts),
-      loansRepositoryProvider.overrideWithValue(_NoLoans()),
+      loansRepositoryProvider.overrideWithValue(loans),
     ],
   );
   addTearDown(container.dispose);
@@ -186,7 +193,7 @@ Future<_Harness> _pump(
   );
   await container.read(pushNotificationsProvider).start();
   await tester.pumpAndSettle();
-  return _Harness(container, router, messaging, approvals, alerts);
+  return _Harness(container, router, messaging, approvals, alerts, loans);
 }
 
 void main() {
@@ -389,6 +396,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(h.approvals.pendingCalls, ++calls, reason: type);
       }
+    });
+
+    testWidgets('a loan push reloads the loan detail on screen', (
+      tester,
+    ) async {
+      final h = await _pump(tester, initialLocation: '/loans/loan-7');
+      expect(h.loans.detailCalls, ['loan-7']);
+
+      h.messaging.foreground.add(_push('loan.overdue', title: null));
+      await tester.pumpAndSettle();
+
+      expect(h.loans.detailCalls, ['loan-7', 'loan-7']);
     });
 
     testWidgets('other pushes leave the list alone', (tester) async {

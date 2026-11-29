@@ -46,6 +46,7 @@ Future<GoRouter> _pumpShell(
   WidgetTester tester, {
   FakeAlertsRepository? alerts,
   FakeApprovalsRepository? approvals,
+  FakeLoansRepository? loans,
   _FakeAuth? auth,
   AuditDatabase? database,
   FakeAuditRepository? server,
@@ -65,7 +66,9 @@ Future<GoRouter> _pumpShell(
         alertsRepositoryProvider.overrideWithValue(
           alerts ?? FakeAlertsRepository(),
         ),
-        loansRepositoryProvider.overrideWithValue(FakeLoansRepository()),
+        loansRepositoryProvider.overrideWithValue(
+          loans ?? FakeLoansRepository(),
+        ),
         authTokenProvider.overrideWith(SignedInToken.new),
         authControllerProvider.overrideWith(() => auth ?? _FakeAuth()),
         ...auditOverrides(
@@ -188,6 +191,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(approvals.pendingCalls, 2);
+  });
+
+  testWidgets('coming back to the app reloads the loan detail on screen', (
+    tester,
+  ) async {
+    final loans = FakeLoansRepository([
+      openLoan('a', dueAt: DateTime.now().add(const Duration(hours: 1))),
+    ]);
+    final router = await _pumpShell(tester, loans: loans);
+    router.go('/loans/a');
+    await tester.pumpAndSettle();
+    expect(loans.detailCalls, ['a']);
+
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(loans.detailCalls, ['a', 'a']);
   });
 
   testWidgets('no badge when everything is read', (tester) async {
