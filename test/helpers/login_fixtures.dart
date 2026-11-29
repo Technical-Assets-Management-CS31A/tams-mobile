@@ -10,6 +10,8 @@ Map<String, Object?> loginResponse({
   String accessToken = 'access-token',
   String refreshToken = 'refresh-token',
   String role = 'INSTRUCTOR',
+  String? firstName,
+  String? lastName,
 }) => {
   'success': true,
   'message': 'Mobile login successful.',
@@ -19,6 +21,8 @@ Map<String, Object?> loginResponse({
       'username': username,
       'email': email,
       'role': role,
+      'firstName': ?firstName,
+      'lastName': ?lastName,
     },
     'accessToken': accessToken,
     'refreshToken': refreshToken,

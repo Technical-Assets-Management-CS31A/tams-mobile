@@ -39,6 +39,7 @@ class _BrokenStorage extends TokenStorage {
     String? refreshToken,
     String? userId,
     String? role,
+    String? name,
   }) async {
     if (failSave) throw PlatformException(code: 'KeyStoreException');
     return super.save(
@@ -47,6 +48,7 @@ class _BrokenStorage extends TokenStorage {
       refreshToken: refreshToken,
       userId: userId,
       role: role,
+      name: name,
     );
   }
 
@@ -123,6 +125,18 @@ void main() {
       expect(user?.role, UserRole.techStaff);
     });
 
+    test('restores the saved name', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_token': fakeJwt(DateTime.now().add(const Duration(minutes: 10))),
+        'auth_email': 'a@b.com',
+        'auth_name': 'Juan Dela Cruz',
+      });
+      final c = makeContainer(FakeHttpAdapter());
+
+      final user = await c.read(authControllerProvider.future);
+      expect(user?.name, 'Juan Dela Cruz');
+    });
+
     test(
       'a session saved without them reads sub and role from the JWT',
       () async {
@@ -167,7 +181,90 @@ void main() {
     });
   });
 
+  group('applyProfile', () {
+    Future<ProviderContainer> signedIn({String role = 'INSTRUCTOR'}) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_token': fakeJwt(DateTime.now().add(const Duration(minutes: 10))),
+        'auth_email': 'a@b.com',
+        'auth_user_id': 'user-9',
+        'auth_role': role,
+        'auth_name': 'Juan',
+      });
+      final c = makeContainer(FakeHttpAdapter());
+      await c.read(authControllerProvider.future);
+      return c;
+    }
+
+    test('a new role and name replace the saved ones', () async {
+      final c = await signedIn();
+
+      await c
+          .read(authControllerProvider.notifier)
+          .applyProfile(
+            id: 'user-9',
+            role: UserRole.techStaff,
+            name: 'Juan Dela Cruz',
+          );
+
+      final user = c.read(authControllerProvider).value;
+      expect(user?.role, UserRole.techStaff);
+      expect(user?.name, 'Juan Dela Cruz');
+      expect(user?.email, 'a@b.com', reason: 'the rest is kept');
+      expect(await storage.readRole(), 'TECH_STAFF');
+      expect(await storage.readName(), 'Juan Dela Cruz');
+    });
+
+    test("another user's profile changes nothing", () async {
+      final c = await signedIn();
+
+      await c
+          .read(authControllerProvider.notifier)
+          .applyProfile(id: 'user-2', role: UserRole.admin, name: 'Someone');
+
+      expect(c.read(authControllerProvider).value?.role, UserRole.instructor);
+      expect(await storage.readRole(), 'INSTRUCTOR');
+    });
+
+    test('an unknown role or missing name keeps what we have', () async {
+      final c = await signedIn(role: 'CUSTODIAN');
+
+      await c
+          .read(authControllerProvider.notifier)
+          .applyProfile(id: 'user-9', role: UserRole.unknown, name: null);
+
+      final user = c.read(authControllerProvider).value;
+      expect(user?.role, UserRole.custodian);
+      expect(user?.name, 'Juan');
+    });
+
+    test('does nothing while signed out', () async {
+      final c = makeContainer(FakeHttpAdapter());
+      await c.read(authControllerProvider.future);
+
+      await c
+          .read(authControllerProvider.notifier)
+          .applyProfile(id: 'user-9', role: UserRole.admin, name: 'A');
+
+      expect(c.read(authControllerProvider).value, isNull);
+      expect(await storage.readRole(), isNull);
+    });
+  });
+
   group('login', () {
+    test('saves the name with the session', () async {
+      final c = makeContainer(
+        FakeHttpAdapter(
+          body: loginResponse(firstName: 'Juan', lastName: 'Dela Cruz'),
+        ),
+      );
+      await c.read(authControllerProvider.future);
+
+      await c.read(authControllerProvider.notifier).login('a@b.com', 'pw');
+
+      expect(c.read(authControllerProvider).value?.name, 'Juan Dela Cruz');
+      expect(await storage.readName(), 'Juan Dela Cruz');
+    });
+
     test('success saves the tokens and logs in', () async {
       final c = makeContainer(
         FakeHttpAdapter(body: loginResponse(accessToken: 'jwt-3')),
