@@ -95,7 +95,8 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
 ## Phase 5 – Roles, platforms and UAT (Sprint 4)
 
 - [x] Read the user's role from the login response or JWT
-- [ ] ⚠️ Show tabs by role: Instructor gets Approvals / My Loans / Alerts, Lab Custodian gets Audit, Technical Personnel gets Audit + Alerts. The Audit tab is already hidden from roles that can't audit (`UserRole.canAudit`), but every role still sees Approvals, My Loans and Alerts
+- [x] Show tabs by role: Instructor gets Approvals / My Loans / Alerts, Lab Custodian and Technical Personnel get Audit + Alerts, Admin gets all four, and an unknown role gets Alerts only (with no bottom bar). Each role lands on its first tab, and a link or push to a tab the role doesn't have opens its home tab instead. The custodian also gets Alerts because the bottom bar needs at least two tabs
+- [x] Profile screen behind the header's profile button (replaces the sign-out button): name, email, employee number, role and an "Event coordinator" chip from `GET /auth/me`, loaded on each visit, with the details saved at sign-in shown offline. A role or name changed on the server is saved with the session, so the tabs follow it. Sign out sits at the bottom and still asks first
 - [ ] iOS Firebase setup (`GoogleService-Info.plist`, APNs key) and a real bundle ID instead of `com.example.tamsMobile` (NFR-14)
 - [ ] Check it runs on Android 10+ and iOS 15+ (NFR-14)
 - [x] Release build pointing at the deployed backend URL (HTTPS)

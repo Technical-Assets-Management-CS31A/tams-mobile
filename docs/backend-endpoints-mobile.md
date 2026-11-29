@@ -46,7 +46,7 @@ These match unchecked items in [mobile-phase-plan.md](mobile-phase-plan.md). Che
 - [x] `POST /auth/refresh` with `{refreshToken}` – renew the 15-minute token instead of signing out (NFR-9).
 - [ ] `POST /auth/logout` with an optional `{refreshToken}` – cancel the refresh token on sign-out.
 - [ ] `POST /auth/change-password` with `{currentPassword, newPassword}` – change password screen. Not in the PRD; nice to have.
-- [x] `GET /auth/me` – the signed-in user (`UserDto`: id, email, name, role, default room). New on 2026-11-25. The app calls it to renew an expiring token before it connects to the live hub. It could also refresh the user's name and role on start.
+- [x] `GET /auth/me` – the signed-in user (`UserDto`: id, email, name, role, default room). New on 2026-11-25. The app calls it to renew an expiring token before it connects to the live hub, and the profile screen loads it on each visit. A changed role or name is saved with the session. `defaultRoomId` is only an id and isn't shown.
 
 ### Push notifications (Phase 2)
 
