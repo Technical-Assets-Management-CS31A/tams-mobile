@@ -17,7 +17,7 @@ class ApprovalsRepositoryImpl implements ApprovalsRepository {
     } on DioException catch (e) {
       throw Failure.fromDio(e);
     } on FormatException {
-      throw const Failure('Unexpected response from the server.');
+      throw Failure.unexpected;
     }
   }
 
@@ -81,7 +81,7 @@ class ApprovalsRepositoryImpl implements ApprovalsRepository {
     if (errors is! Map) return null;
     for (final messages in errors.values) {
       if (messages is List && messages.isNotEmpty && messages.first is String) {
-        return messages.first as String;
+        if (Failure.friendly(messages.first as String) case final m?) return m;
       }
     }
     return null;
