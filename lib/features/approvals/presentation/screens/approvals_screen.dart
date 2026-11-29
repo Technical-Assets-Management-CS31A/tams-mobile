@@ -78,10 +78,11 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
   }
 
   /// Reloads the list if the instructor can see it. Not while a decision
-  /// is being sent: a list fetched before the server saw it would bring the
-  /// request back after it was taken off. Not on the error screen either:
-  /// Riverpod already retries a failed load there, and a poll would flash
-  /// a spinner every few seconds. A failed poll keeps the list it had.
+  /// is being sent: the server may answer before it sees the decision, and
+  /// the controller would only take the request off again. Not on the
+  /// error screen either: Riverpod already retries a failed load there,
+  /// and a poll would flash a spinner every few seconds. A failed poll
+  /// keeps the list it had.
   Future<void> _pollServer() async {
     if (!mounted || _polling || !_onScreen || !_inForeground) return;
     if (_busy.isNotEmpty) return;

@@ -672,6 +672,92 @@ void main() {
       expect(repo.pendingCalls, 2);
     });
 
+    group('a reload already on its way when the instructor acts', () {
+      /// Starts a poll and holds the server's answer until [answer]
+      /// completes. The fake builds that answer from its `result` then.
+      Future<Completer<void>> pollInFlight(
+        WidgetTester tester,
+        FakeApprovalsRepository repo,
+      ) async {
+        final answer = Completer<void>();
+        repo.pendingGate = answer.future;
+        await tester.pump(every);
+        expect(repo.pendingCalls, 2);
+        return answer;
+      }
+
+      Future<void> confirmDecline(WidgetTester tester) async {
+        await tester.tap(_declineOn('Maria Santos'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('decline-confirm')));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('does not bring back a request just declined', (
+        tester,
+      ) async {
+        final repo = await _pump(tester, requests: [approval('a')]);
+        final answer = await pollInFlight(tester, repo);
+
+        await confirmDecline(tester);
+        expect(repo.declined, ['a']);
+        expect(find.text('Maria Santos'), findsNothing);
+
+        // The server answered before it saw the decline.
+        answer.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Maria Santos'), findsNothing);
+      });
+
+      testWidgets('does not undo the expired marking of a decline', (
+        tester,
+      ) async {
+        final repo = FakeApprovalsRepository([approval('a')])
+          ..decisionError = const ApprovalFailure(
+            'This request timed out and the borrow was denied.',
+            code: ApprovalFailure.expired,
+            requestGone: true,
+          );
+        await _pump(tester, repo: repo);
+        final answer = await pollInFlight(tester, repo);
+
+        await confirmDecline(tester);
+        expect(find.byKey(const Key('approval-expired')), findsOneWidget);
+
+        answer.complete();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('approval-expired')), findsOneWidget);
+        expect(_declineOn('Maria Santos'), findsNothing);
+      });
+
+      testWidgets('does not bring back an expired card just dismissed', (
+        tester,
+      ) async {
+        final now = DateTime.now();
+        final repo = await _pump(
+          tester,
+          requests: [
+            approval(
+              'a',
+              requestedAt: now.subtract(const Duration(seconds: 200)),
+              expiresAt: now.subtract(const Duration(seconds: 80)),
+            ),
+          ],
+        );
+        // The server leaves expired requests out.
+        repo.result = PendingApprovals.empty;
+        final answer = await pollInFlight(tester, repo);
+
+        await tester.tap(_onCard('Maria Santos', find.text('Dismiss')));
+        await tester.pumpAndSettle();
+        expect(find.text('No pending approvals'), findsOneWidget);
+
+        answer.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('No pending approvals'), findsOneWidget);
+      });
+    });
+
     testWidgets('a failed reload keeps the list on screen', (tester) async {
       final repo = await _pump(tester);
       repo.pendingError = const Failure("Can't reach the server.");
