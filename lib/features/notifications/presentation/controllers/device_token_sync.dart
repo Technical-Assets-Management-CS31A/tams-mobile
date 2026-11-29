@@ -44,6 +44,10 @@ class DeviceTokenSync {
   /// backend can't get the unregister first.
   Future<void>? _sending;
 
+  /// Between [unregister] and [signedOut]. A session renewed by the
+  /// unregister call itself must not register the phone again.
+  bool _signingOut = false;
+
   DeviceTokensRepository get _repo => _ref.read(deviceTokensRepositoryProvider);
 
   /// FCM registered this install, or gave it a new ID.
@@ -53,28 +57,32 @@ class DeviceTokenSync {
   }
 
   /// [user] (an id or email) is signed in. Calling it again for the same
-  /// user, as a session renewal does, sends nothing new.
+  /// user, as a session renewal does, sends nothing new. Ignored while
+  /// signing out.
   void signedIn(String user) {
+    if (_signingOut) return;
     _user = user;
     unawaited(_send());
   }
 
-  /// The session ended without [unregister], e.g. the server rejected it.
-  /// The backend can't be told without a session; the next user to sign in
-  /// takes the ID over.
+  /// The session ended: after [unregister], or without it, e.g. the server
+  /// rejected it. Without [unregister] the backend can't be told; the next
+  /// user to sign in takes the ID over.
   void signedOut() {
+    _signingOut = false;
     _user = null;
     _sent = null;
   }
 
   /// Stops pushes to this phone for the user signing out. Call it while the
   /// session is still valid: the backend only removes the caller's own ID.
-  /// Never throws, and gives up after [unregisterTimeout] so a slow network
-  /// doesn't hold up signing out.
+  /// Call [signedOut] once the session is gone. Never throws, and gives up
+  /// after [unregisterTimeout] so a slow network doesn't hold up signing out.
   Future<void> unregister() async {
     final token = _token;
     final sending = _sending;
     signedOut();
+    _signingOut = true;
     if (token == null) return;
     try {
       await _unregister(token, after: sending).timeout(unregisterTimeout);
