@@ -81,4 +81,23 @@ void main() {
     expect(_location(router), '/alerts');
     expect(container.read(pendingLocationProvider), isNull);
   });
+
+  testWidgets('a link to no screen shows a friendly page that goes home', (
+    tester,
+  ) async {
+    final (_, router) = await _coldStart(
+      tester,
+      role: UserRole.unknown,
+      pending: '/alerts',
+    );
+
+    router.go('/no-such-screen');
+    await tester.pumpAndSettle();
+    expect(find.text("This page isn't available"), findsOneWidget);
+    expect(find.textContaining('GoException'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('not-found-home')));
+    await tester.pumpAndSettle();
+    expect(_location(router), '/alerts');
+  });
 }
