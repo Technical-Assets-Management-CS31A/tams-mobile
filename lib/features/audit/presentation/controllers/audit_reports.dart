@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/utils/no_retry.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/repositories/audit_repository.dart';
 import 'audit_providers.dart';
@@ -63,4 +64,4 @@ final roomAuditsProvider = FutureProvider.autoDispose
         for (final a in audits)
           if (a.status != AuditStatus.inProgress) a,
       ];
-    });
+    }, retry: noRetry);

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/token_provider.dart';
+import '../../../../core/utils/no_retry.dart';
 import '../../data/repositories/loans_repository_impl.dart';
 import '../../domain/entities/loan_detail.dart';
 import '../../domain/repositories/loans_repository.dart';
@@ -15,6 +16,7 @@ final loansRepositoryProvider = Provider<LoansRepository>(
 final loanDetailProvider = FutureProvider.autoDispose
     .family<LoanDetail, String>(
       (ref, id) => ref.watch(loansRepositoryProvider).detail(id),
+      retry: noRetry,
     );
 
 /// My Loans (FR-2.5): the open loans I approved, soonest due first.
@@ -29,4 +31,4 @@ final myLoansProvider = FutureProvider<LoansPage>((ref) {
     return LoansPage.empty;
   }
   return repo.myOpenLoans();
-});
+}, retry: noRetry);

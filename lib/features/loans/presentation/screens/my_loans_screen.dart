@@ -136,7 +136,8 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
               )
             : _list(value, now),
       ),
-      AsyncValue(:final error?) => RefreshIndicator(
+      // A retry keeps the old error while it reloads: show the skeleton.
+      AsyncValue(:final error?, isLoading: false) => RefreshIndicator(
         color: BrandColors.primary,
         onRefresh: _reload,
         child: _FillScrollable(
