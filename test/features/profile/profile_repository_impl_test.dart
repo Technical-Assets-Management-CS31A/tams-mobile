@@ -58,6 +58,15 @@ void main() {
     expect(profile.employeeNo, isNull);
   });
 
+  test('a missing or blank email reads as missing', () async {
+    for (final email in [null, ' ']) {
+      final body = meResponse()..['email'] = email;
+      final profile = await repoWith(FakeHttpAdapter(body: body)).me();
+
+      expect(profile.email, isNull, reason: 'email: $email');
+    }
+  });
+
   test('a body without an id is an unexpected response', () async {
     final adapter = FakeHttpAdapter(body: {'email': 'a@b.com'});
 

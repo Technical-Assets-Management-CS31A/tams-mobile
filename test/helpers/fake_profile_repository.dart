@@ -29,12 +29,13 @@ class FakeProfileRepository implements ProfileRepository {
 /// The user the shell tests sign in as (`user-1`).
 Profile testProfile({
   UserRole role = UserRole.admin,
+  String? email = 'teacher@school.edu',
   String? name = 'Maria Santos',
   String? employeeNo = 'EMP-0042',
   bool isEventCoordinator = false,
 }) => Profile(
   id: 'user-1',
-  email: 'teacher@school.edu',
+  email: email,
   role: role,
   name: name,
   employeeNo: employeeNo,

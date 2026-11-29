@@ -15,7 +15,7 @@ Profile parseProfile(Object? body) {
   if (id == null) throw const FormatException('Profile has no id.');
   return Profile(
     id: id,
-    email: _string(body['email']) ?? '',
+    email: _string(body['email']),
     role: UserRole.fromClaim(body['role']),
     name: fullName(body['firstName'], body['lastName']),
     employeeNo: _string(body['employeeNo']),

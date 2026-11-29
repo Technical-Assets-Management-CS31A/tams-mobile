@@ -69,6 +69,18 @@ void main() {
     expect(find.text('Maria Saved'), findsOneWidget);
   });
 
+  testWidgets('with no name or email from the server, shows the saved ones', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakeProfileRepository(testProfile(name: null, email: null)),
+    );
+
+    expect(find.text('Maria Saved'), findsOneWidget);
+    expect(find.text('teacher@school.edu'), findsOneWidget);
+  });
+
   testWidgets('shows the saved details while loading', (tester) async {
     final profile = FakeProfileRepository()..hold = Completer<void>();
     await tester.pumpWidget(
