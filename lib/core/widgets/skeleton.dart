@@ -179,8 +179,14 @@ class BoneButton extends StatelessWidget {
     return SizedBox(
       width: width,
       height: row,
+      // Center loosens the width, so a Bone without one would paint
+      // nothing: fill the row instead.
       child: Center(
-        child: Bone(width: width, height: height, radius: radius),
+        child: Bone(
+          width: width ?? double.infinity,
+          height: height,
+          radius: radius,
+        ),
       ),
     );
   }

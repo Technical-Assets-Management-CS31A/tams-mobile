@@ -139,6 +139,30 @@ void main() {
     });
   }
 
+  testWidgets('a button bone without a width fills the row', (tester) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(
+            width: 300,
+            child: Column(
+              children: [
+                BoneButton(height: 54),
+                Row(children: [Expanded(child: BoneButton())]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final bones = find.byType(Bone);
+    expect(bones, findsNWidgets(2));
+    for (final bone in bones.evaluate()) {
+      expect(bone.size!.width, 300);
+    }
+  });
+
   testWidgets('bones hold still when animations are off', (tester) async {
     await tester.pumpWidget(
       const MediaQuery(
