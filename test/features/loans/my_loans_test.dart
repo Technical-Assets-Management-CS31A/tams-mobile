@@ -262,7 +262,7 @@ void main() {
       expect(find.text('Overdue'), findsOneWidget);
     });
 
-    testWidgets('frozen: the banner names the item and student (US-06)', (
+    testWidgets('frozen: the banner shows without listing the loans', (
       tester,
     ) async {
       final approvals = FakeApprovalsRepository()
@@ -284,10 +284,12 @@ void main() {
       expect(find.text('Approvals frozen'), findsOneWidget);
       expect(
         find.text(
-          'Overdue: Epson Projector (PRJ-0012), borrowed by Maria Santos',
+          'Technical staff must lift the freeze before you can approve.',
         ),
         findsOneWidget,
       );
+      // The loans are listed under the banner, not in it.
+      expect(find.text('PRJ-0012 · Borrowed by Maria Santos'), findsNothing);
       // Declining is only offered on Pending Approvals.
       expect(find.textContaining('You can still decline'), findsNothing);
     });

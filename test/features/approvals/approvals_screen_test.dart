@@ -518,25 +518,17 @@ void main() {
       );
     await _pump(tester, repo: repo);
 
+    expect(find.text('HDMI Cable'), findsOneWidget);
+    expect(find.text('CBL-0230 · Borrowed by Juan Cruz'), findsOneWidget);
+    expect(find.text('4th late arrival'), findsOneWidget);
+    expect(find.text('Epson Projector'), findsOneWidget);
+    expect(find.text('PRJ-0012 · Borrowed by Maria Santos'), findsOneWidget);
+    expect(find.text('Overdue'), findsOneWidget);
     expect(
-      find.text(
-        '4th late arrival: HDMI Cable (CBL-0230), borrowed by Juan Cruz',
-      ),
+      find.text('Technical staff must lift the freeze before you can approve.'),
       findsOneWidget,
     );
-    expect(
-      find.text(
-        'Overdue: Epson Projector (PRJ-0012), borrowed by Maria Santos',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Technical staff must lift the freeze before you can approve. '
-        'You can still decline.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('You can still decline requests.'), findsOneWidget);
     // Frozen with nothing pending: the banner, not the empty state.
     expect(find.text('No pending approvals'), findsNothing);
   });

@@ -77,7 +77,11 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
             children: [
               if (approvals != null && approvals.frozen) ...[
                 const SizedBox(height: 8),
-                FreezeBanner(freezes: approvals.freezes),
+                FreezeBanner(
+                  freezes: approvals.freezes,
+                  // The loans themselves are listed below.
+                  showLoans: false,
+                ),
               ],
               Align(
                 alignment: Alignment.centerRight,
