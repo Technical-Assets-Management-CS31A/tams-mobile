@@ -351,6 +351,26 @@ void main() {
     expect(h.connections, hasLength(3));
   });
 
+  testWidgets('connecting after a failed first start reloads, since events '
+      'were missed', (tester) async {
+    final h = await _start(tester);
+    h.startError = Exception('Hub unreachable');
+    h.signIn(_fresh);
+    await tester.pump();
+    final approvals = h.approvals.pendingCalls;
+    final alerts = h.alerts.listedPages.length;
+    final loans = h.loans.listCalls;
+
+    h.startError = null;
+    await tester.pump(LiveUpdates.retryEvery);
+    await tester.pump();
+
+    expect(h.last.started, isTrue);
+    expect(h.approvals.pendingCalls, approvals + 1);
+    expect(h.alerts.listedPages, hasLength(alerts + 1));
+    expect(h.loans.listCalls, loans + 1);
+  });
+
   testWidgets('a retry waiting when the user signs out never connects', (
     tester,
   ) async {

@@ -63,9 +63,10 @@ class LiveUpdates {
   /// after a sign-out is dropped.
   int _generation = 0;
 
-  /// True once this user's hub connection has been up. After that, a new
-  /// connection may have missed events, so the lists are reloaded.
-  bool _wasConnected = false;
+  /// True once a connection for this user failed to start or was lost.
+  /// Events may have been missed since the lists loaded, so the next
+  /// connection that comes up reloads them.
+  bool _missedEvents = false;
 
   /// Starts following the session. Safe to call more than once.
   void start() {
@@ -88,7 +89,7 @@ class LiveUpdates {
     if (token == null) {
       _disconnect();
       _user = null;
-      _wasConnected = false;
+      _missedEvents = false;
       return;
     }
     final sub = jwtClaims(token)?['sub'];
@@ -96,7 +97,7 @@ class LiveUpdates {
     // A renewed token for the same user keeps the open connection.
     if (user == _user && _connection != null) return;
     _disconnect();
-    if (user != _user) _wasConnected = false;
+    if (user != _user) _missedEvents = false;
     _user = user;
     _connect();
   }
@@ -123,8 +124,10 @@ class LiveUpdates {
       return;
     }
     if (generation != _generation) return;
-    if (_wasConnected) _reloadAll();
-    _wasConnected = true;
+    if (_missedEvents) {
+      _missedEvents = false;
+      _reloadAll();
+    }
   }
 
   /// The hub reads the JWT from the URL and refuses an expired one, so an
@@ -143,7 +146,9 @@ class LiveUpdates {
   }
 
   void _lost(int generation) {
-    if (generation != _generation || _retry != null) return;
+    if (generation != _generation) return;
+    _missedEvents = true;
+    if (_retry != null) return;
     _retry = Timer(retryEvery, () {
       _retry = null;
       if (generation == _generation) _connect();
