@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/time_format.dart';
 import '../../domain/entities/alert.dart';
 
 /// One alert in the list: kind, title, the student it's about, what
 /// happened and when. Unread alerts are bold with a dot.
+///
+/// In the login screen's flat style, like the loan cards: a white card with
+/// a hairline (brand-tinted while unread), a kind-tinted icon tile beside
+/// the text, and the penalty, when there is one, in a red panel.
 class AlertTile extends StatelessWidget {
   const AlertTile({
     super.key,
@@ -20,69 +25,93 @@ class AlertTile extends StatelessWidget {
   /// Alerts without a loan stay tappable so they can still be marked read.
   final VoidCallback? onTap;
 
+  static final _radius = BorderRadius.circular(16);
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final (icon, background, foreground, accent) = _look(alert.kind, colors);
+    final (icon, color) = _look(alert.kind);
     final unread = alert.isUnread;
     final who = alert.who;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: unread ? colors.surfaceContainerHigh : colors.surfaceContainerLow,
+    return Material(
+      color: unread
+          ? BrandColors.primary.withValues(alpha: 0.04)
+          : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: _radius,
+        side: BorderSide(
+          color: unread
+              ? BrandColors.primary.withValues(alpha: 0.2)
+              : BrandColors.line,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: background,
-                child: Icon(icon, color: foreground, size: 22),
-              ),
-              const SizedBox(width: 14),
+              _KindTile(icon: icon, color: color),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Flexible(
+                        Expanded(
                           child: Text(
                             _kindLabel(alert),
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w600,
+                            style: brandText(
+                              12.5,
+                              weight: FontWeight.w600,
+                              color: color,
                             ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
-                          '  ·  ${formatAge(alert.createdAt, now: now)}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                          formatAge(alert.createdAt, now: now),
+                          style: brandText(12, color: BrandColors.faint),
                         ),
+                        if (unread) ...[
+                          const SizedBox(width: 8),
+                          Semantics(
+                            label: 'Unread',
+                            child: Container(
+                              key: const Key('unread-dot'),
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: BrandColors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
+                    // Wraps rather than cuts off.
                     Text(
                       alert.title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
-                      ),
+                      style: brandText(
+                        15,
+                        weight: unread ? FontWeight.w700 : FontWeight.w600,
+                        ls: -0.2,
+                      ).copyWith(height: 1.3),
                     ),
                     if (who != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         who,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: brandText(
+                          13,
+                          weight: FontWeight.w500,
+                        ).copyWith(height: 1.35),
                       ),
                     ],
                     if (alert.body.isNotEmpty) ...[
@@ -91,34 +120,19 @@ class AlertTile extends StatelessWidget {
                         alert.body,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                        style: brandText(
+                          13,
+                          color: BrandColors.muted,
+                        ).copyWith(height: 1.35),
                       ),
                     ],
                     if (alert.penaltyTriggered) ...[
-                      const SizedBox(height: 8),
-                      _PenaltyNote(colors: colors),
+                      const SizedBox(height: 10),
+                      const _PenaltyNote(),
                     ],
                   ],
                 ),
               ),
-              if (unread)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, top: 4),
-                  child: Semantics(
-                    label: 'Unread',
-                    child: Container(
-                      key: const Key('unread-dot'),
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -134,65 +148,65 @@ class AlertTile extends StatelessWidget {
         : alert.kind.label;
   }
 
-  /// Icon, its circle's colours, and the colour of the kind label.
-  /// Warnings are amber-ish (tertiary); anything needing action is red.
-  static (IconData, Color, Color, Color) _look(AlertKind kind, ColorScheme c) =>
-      switch (kind) {
-        AlertKind.lateArrival => (
-          Icons.schedule,
-          c.tertiaryContainer,
-          c.onTertiaryContainer,
-          c.tertiary,
-        ),
-        AlertKind.anomaly => (
-          Icons.wrong_location_outlined,
-          c.errorContainer,
-          c.onErrorContainer,
-          c.error,
-        ),
-        AlertKind.overdue => (
-          Icons.alarm,
-          c.errorContainer,
-          c.onErrorContainer,
-          c.error,
-        ),
-        AlertKind.missing => (
-          Icons.report_outlined,
-          c.errorContainer,
-          c.onErrorContainer,
-          c.error,
-        ),
-        AlertKind.other => (
-          Icons.notifications_none_outlined,
-          c.surfaceContainerHighest,
-          c.onSurfaceVariant,
-          c.onSurfaceVariant,
-        ),
-      };
+  /// The kind's icon and colour: warnings amber, anything needing action
+  /// red, other notices grey.
+  static (IconData, Color) _look(AlertKind kind) => switch (kind) {
+    AlertKind.lateArrival => (Icons.schedule_rounded, BrandColors.warning),
+    AlertKind.anomaly => (Icons.wrong_location_outlined, BrandColors.error),
+    AlertKind.overdue => (Icons.alarm_rounded, BrandColors.error),
+    AlertKind.missing => (Icons.report_outlined, BrandColors.error),
+    AlertKind.other => (Icons.notifications_none_rounded, BrandColors.muted),
+  };
+}
+
+/// The kind's icon on a tile tinted with its colour, like the loan cards'
+/// item tile.
+class _KindTile extends StatelessWidget {
+  const _KindTile({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 44,
+    height: 44,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(icon, size: 22, color: color),
+  );
 }
 
 /// US-07: the fourth warning froze my approvals.
 class _PenaltyNote extends StatelessWidget {
-  const _PenaltyNote({required this.colors});
-
-  final ColorScheme colors;
+  const _PenaltyNote();
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(
-      color: colors.errorContainer,
-      borderRadius: BorderRadius.circular(8),
+      color: BrandColors.errorBg,
+      borderRadius: BorderRadius.circular(10),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.lock_outline, size: 16, color: colors.onErrorContainer),
+        const Icon(
+          Icons.lock_outline_rounded,
+          size: 16,
+          color: BrandColors.error,
+        ),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             'Non-Compliance Mark issued · approvals frozen',
-            style: TextStyle(color: colors.onErrorContainer, fontSize: 12.5),
+            style: brandText(
+              12.5,
+              weight: FontWeight.w600,
+              color: BrandColors.error,
+            ).copyWith(height: 1.35),
           ),
         ),
       ],
