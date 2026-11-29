@@ -7,8 +7,8 @@ import 'package:signalr_netcore/signalr_client.dart';
 /// `/hubs/live`, PRD 6.4), so tests can fake it. The hub only sends;
 /// the app never calls it.
 abstract interface class LiveConnection {
-  /// The name of each event as it arrives, e.g. `approval.requested`.
-  Stream<String> get events;
+  /// Each event as it arrives.
+  Stream<LiveEvent> get events;
 
   /// Connected again after a drop. Events sent meanwhile were missed.
   Stream<void> get reconnected;
@@ -18,6 +18,15 @@ abstract interface class LiveConnection {
 
   Future<void> start();
   Future<void> stop();
+}
+
+/// One event from the hub: its [name], e.g. `approval.requested`, and its
+/// payload, or an empty map if it sent none.
+class LiveEvent {
+  const LiveEvent(this.name, [this.data = const {}]);
+
+  final String name;
+  final Map<String, Object?> data;
 }
 
 /// Builds a connection to [url] that reports [events]. [accessToken] is
@@ -52,19 +61,27 @@ class SignalRLiveConnection implements LiveConnection {
            .withAutomaticReconnect()
            .build() {
     for (final e in events) {
-      _hub.on(e, (_) => _events.add(e));
+      _hub.on(e, (args) {
+        final payload = args?.firstOrNull;
+        _events.add(
+          LiveEvent(
+            e,
+            payload is Map ? payload.cast<String, Object?>() : const {},
+          ),
+        );
+      });
     }
     _hub.onreconnected(({connectionId}) => _reconnected.add(null));
     _hub.onclose(({error}) => _closed.add(null));
   }
 
   final HubConnection _hub;
-  final _events = StreamController<String>.broadcast();
+  final _events = StreamController<LiveEvent>.broadcast();
   final _reconnected = StreamController<void>.broadcast();
   final _closed = StreamController<void>.broadcast();
 
   @override
-  Stream<String> get events => _events.stream;
+  Stream<LiveEvent> get events => _events.stream;
 
   @override
   Stream<void> get reconnected => _reconnected.stream;

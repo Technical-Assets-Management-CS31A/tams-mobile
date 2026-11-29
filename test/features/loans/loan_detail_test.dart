@@ -101,6 +101,7 @@ void main() {
       expect(loan.status, 'OVERDUE');
       expect(loan.isOpen, isTrue);
       expect(loan.assetName, 'Epson Projector');
+      expect(loan.assetId, 'a-1');
       expect(loan.studentName, 'Maria Santos');
       expect(loan.sectionCode, 'BSCS-3A');
       expect(loan.room, 'Computer Lab 1 (CL1)');

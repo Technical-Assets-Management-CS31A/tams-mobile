@@ -86,6 +86,7 @@ LoanDetail openLoan(
   status: status,
   custodyState: custodyState,
   assetStatus: assetStatus,
+  assetId: 'asset-$id',
   assetName: assetName,
   assetCode: 'PRJ-$id',
   studentName: 'Maria Santos',

@@ -18,8 +18,9 @@ const liveHubPath = '/hubs/live';
 /// The PRD 6.4 events the hub sends to an instructor's own group
 /// (`user:{id}`). `loan.created` and `asset.statusChanged` come for loans I
 /// approved (or coordinate, for event loans), so a check-in at the room
-/// shows at once; a status change for an item not on a loan goes to staff
-/// only.
+/// shows at once. Staff (ADMIN, TECH_STAFF, CUSTODIAN) also join `staff`,
+/// which gets both for every item and loan, so the ones about other
+/// people's loans are skipped.
 const liveEvents = [
   'approval.requested',
   'loan.created',
@@ -59,6 +60,9 @@ class LiveUpdates {
   /// Who [_connection] is for: the token's `sub`, or the token itself.
   String? _user;
 
+  /// The token's `sub`, if it has one: the user id loan events name.
+  String? _sub;
+
   /// Bumped on every connect and disconnect, so a slow start that finishes
   /// after a sign-out is dropped.
   int _generation = 0;
@@ -89,6 +93,7 @@ class LiveUpdates {
     if (token == null) {
       _disconnect();
       _user = null;
+      _sub = null;
       _missedEvents = false;
       return;
     }
@@ -99,6 +104,7 @@ class LiveUpdates {
     _disconnect();
     if (user != _user) _missedEvents = false;
     _user = user;
+    _sub = sub is String && sub.isNotEmpty ? sub : null;
     _connect();
   }
 
@@ -174,8 +180,8 @@ class LiveUpdates {
     }
   }
 
-  void _onEvent(String event) {
-    switch (event) {
+  void _onEvent(LiveEvent event) {
+    switch (event.name) {
       case 'approval.requested':
       // The freeze banner comes with the pending list.
       case 'instructor.frozen' || 'instructor.unfrozen':
@@ -184,13 +190,37 @@ class LiveUpdates {
       // Room). `asset.statusChanged` names only the item, not the loan, so
       // the whole list is reloaded.
       case 'loan.created' || 'asset.statusChanged':
-        _reloadLoans();
+        if (_aboutMyLoans(event)) _reloadLoans();
       default:
         // Warnings, anomalies and overdue loans: a new alert, a loan's live
         // status changed, and maybe a freeze, in case `instructor.frozen`
         // doesn't come with it.
         _reloadAll();
     }
+  }
+
+  /// False only when [event] is plainly about someone else's loan, as the
+  /// `staff` group's are: a new loan someone else approved, or an item
+  /// that isn't on My Loans. When in doubt, true.
+  bool _aboutMyLoans(LiveEvent event) {
+    final data = event.data;
+    // Ids are GUIDs; compare them in one case.
+    bool same(String? a, String b) => a?.toLowerCase() == b.toLowerCase();
+    if (event.name == 'loan.created') {
+      final me = _sub;
+      final ids = [
+        data['approvedByUserId'],
+        data['coordinatorUserId'],
+      ].whereType<String>();
+      return me == null || ids.isEmpty || ids.any((id) => same(me, id));
+    }
+    final assetId = data['assetId'];
+    final loans = _ref.read(myLoansProvider);
+    // While My Loans loads, the request may predate the change.
+    if (assetId is! String || loans.isLoading || !loans.hasValue) return true;
+    return loans.requireValue.items.any(
+      (l) => l.assetId == null || same(l.assetId, assetId),
+    );
   }
 
   void _reloadAll() {

@@ -5,7 +5,7 @@ import '../../domain/entities/loan_detail.dart';
 ///
 /// ```json
 /// {"loan": {"id", "loanNo", "status", "custodyState",
-///           "asset": {"assetCode", "name", "status"},
+///           "asset": {"id", "assetCode", "name", "status"},
 ///           "student": {"studentNo", "fullName", "sectionCode"},
 ///           "event": {"title"}, "borrower": {"name"},
 ///           "destinationRoom": {"code", "name"},
@@ -83,6 +83,7 @@ LoanDetail parseLoan(
     status: _required(loan['status'], 'status'),
     custodyState: _string(loan['custodyState']),
     assetStatus: _string(asset['status']),
+    assetId: _string(asset['id']),
     assetName: _string(asset['name']) ?? '',
     assetCode: _string(asset['assetCode']) ?? '',
     studentName: _string(student['fullName']),
