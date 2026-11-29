@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -9,9 +11,11 @@ import 'package:tams_mobile/core/network/token_provider.dart';
 import 'package:tams_mobile/core/storage/token_storage.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:tams_mobile/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:tams_mobile/features/notifications/presentation/controllers/device_token_sync.dart';
 
 import '../../helpers/fake_http_adapter.dart';
 import '../../helpers/login_fixtures.dart';
+import '../../helpers/route_http_adapter.dart';
 
 /// Secure storage that fails like a broken Android keystore.
 class _BrokenStorage extends TokenStorage {
@@ -59,7 +63,7 @@ void main() {
   late DebugPrintCallback originalDebugPrint;
 
   ProviderContainer makeContainer(
-    FakeHttpAdapter adapter, {
+    HttpClientAdapter adapter, {
     TokenStorage tokenStorage = storage,
   }) {
     final container = ProviderContainer(
@@ -258,6 +262,80 @@ void main() {
     expect(c.read(authTokenProvider), isNull);
     expect(await storage.readToken(), isNull);
     expect(await storage.readRefreshToken(), isNull);
+  });
+
+  group('sign-out and push notifications', () {
+    /// Signed in, with FCM's push ID already sent to the backend.
+    Future<ProviderContainer> signedIn(RouteHttpAdapter adapter) async {
+      final c = makeContainer(adapter);
+      await c.read(authControllerProvider.future);
+      await c.read(authControllerProvider.notifier).login('a@b.com', 'pw');
+      c.read(deviceTokenSyncProvider)
+        ..signedIn(loginUserId)
+        ..tokenChanged('fid-1');
+      return c;
+    }
+
+    Reply backend(RequestOptions r) =>
+        r.path == '/auth/login' ? ok(loginResponse()) : ok();
+
+    test('stops pushes to this phone before the session is cleared', () async {
+      final adapter = RouteHttpAdapter(backend);
+      final c = await signedIn(adapter);
+
+      await c.read(authControllerProvider.notifier).logout();
+
+      final sent = adapter.to('POST', '/device-tokens/unregister').single;
+      expect(sent.data, {'token': 'fid-1'});
+      expect(sent.headers['Authorization'], 'Bearer access-token');
+      expect(c.read(authControllerProvider).value, isNull);
+      expect(await storage.readToken(), isNull);
+    });
+
+    test('signs out even when the backend is unreachable', () async {
+      final adapter = RouteHttpAdapter(backend);
+      final c = await signedIn(adapter);
+      adapter.reply = offline;
+
+      await c.read(authControllerProvider.notifier).logout();
+
+      expect(adapter.to('POST', '/device-tokens/unregister'), hasLength(1));
+      expect(c.read(authControllerProvider).value, isNull);
+      expect(c.read(authTokenProvider), isNull);
+    });
+
+    testWidgets("doesn't wait long for a slow backend", (tester) async {
+      final adapter = RouteHttpAdapter(backend);
+      late ProviderContainer c;
+      await tester.runAsync(() async => c = await signedIn(adapter));
+      final never = Completer<Reply>();
+      adapter.reply = (_) => never.future;
+
+      var done = false;
+      unawaited(
+        c.read(authControllerProvider.notifier).logout().then((_) {
+          done = true;
+        }),
+      );
+      await tester.pump(DeviceTokenSync.unregisterTimeout);
+      await tester.pump();
+
+      expect(done, isTrue);
+      expect(c.read(authControllerProvider).value, isNull);
+      // testWidgets checks this before tearDown would restore it.
+      debugPrint = originalDebugPrint;
+    });
+
+    test('without a push ID, signs out without calling the backend', () async {
+      final adapter = RouteHttpAdapter(backend);
+      final c = makeContainer(adapter);
+      await c.read(authControllerProvider.future);
+      await c.read(authControllerProvider.notifier).login('a@b.com', 'pw');
+
+      await c.read(authControllerProvider.notifier).logout();
+
+      expect(adapter.requests.map((r) => r.path), ['/auth/login']);
+    });
   });
 
   group('server rejects the token and the refresh token (401)', () {

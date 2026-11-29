@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tams_mobile/core/errors/failures.dart';
@@ -16,6 +18,7 @@ import 'package:tams_mobile/features/loans/domain/entities/loan_detail.dart';
 import 'package:tams_mobile/features/loans/domain/repositories/loans_repository.dart';
 import 'package:tams_mobile/features/loans/presentation/controllers/loan_detail_provider.dart';
 import 'package:tams_mobile/features/notifications/data/push_messaging.dart';
+import 'package:tams_mobile/features/notifications/presentation/controllers/device_token_sync.dart';
 import 'package:tams_mobile/features/notifications/presentation/controllers/push_notifications.dart';
 import 'package:tams_mobile/features/splash/presentation/controllers/app_ready_provider.dart';
 import 'package:tams_mobile/routing/app_router.dart';
@@ -23,6 +26,7 @@ import 'package:tams_mobile/routing/pending_location.dart';
 
 import '../../helpers/fake_alerts_repository.dart';
 import '../../helpers/fake_approvals_repository.dart';
+import '../../helpers/fake_device_tokens_repository.dart';
 
 class _FakeMessaging implements PushMessaging {
   final foreground = StreamController<RemoteMessage>.broadcast();
@@ -79,6 +83,27 @@ class _RestoredLater extends AuthController {
   }
 }
 
+/// Starts signed out; [signIn] and the real [logout] switch users, as on a
+/// shared phone.
+class _Switchable extends AuthController {
+  @override
+  Future<User?> build() async => null;
+
+  void signIn(User user) {
+    ref.read(authTokenProvider.notifier).set(user.token);
+    state = AsyncData(user);
+  }
+
+  /// What a session renewal does: same user, new access token.
+  void renew(String token) {
+    ref.read(authTokenProvider.notifier).set(token);
+    state = AsyncData(state.requireValue!.withToken(token));
+  }
+}
+
+const _ana = User(email: 'ana@b.c', token: 't-ana', id: 'u-ana');
+const _ben = User(email: 'ben@b.c', token: 't-ben', id: 'u-ben');
+
 RemoteMessage _push(String type, {String? title = 'Title', String? body}) =>
     RemoteMessage(
       data: {'type': type},
@@ -128,6 +153,7 @@ class _Harness {
     this.approvals,
     this.alerts,
     this.loans,
+    this.tokens,
   );
 
   final ProviderContainer container;
@@ -136,6 +162,7 @@ class _Harness {
   final FakeApprovalsRepository approvals;
   final FakeAlertsRepository alerts;
   final _NoLoans loans;
+  final FakeDeviceTokensRepository tokens;
 
   String get location => router.routerDelegate.currentConfiguration.uri.path;
 }
@@ -152,6 +179,7 @@ Future<_Harness> _pump(
   final approvals = FakeApprovalsRepository();
   final alerts = FakeAlertsRepository();
   final loans = _NoLoans();
+  final tokens = FakeDeviceTokensRepository();
   final rootKey = GlobalKey<NavigatorState>();
   final router = GoRouter(
     navigatorKey: rootKey,
@@ -176,6 +204,7 @@ Future<_Harness> _pump(
       approvalsRepositoryProvider.overrideWithValue(approvals),
       alertsRepositoryProvider.overrideWithValue(alerts),
       loansRepositoryProvider.overrideWithValue(loans),
+      deviceTokensRepositoryProvider.overrideWithValue(tokens),
     ],
   );
   addTearDown(container.dispose);
@@ -193,7 +222,15 @@ Future<_Harness> _pump(
   );
   await container.read(pushNotificationsProvider).start();
   await tester.pumpAndSettle();
-  return _Harness(container, router, messaging, approvals, alerts, loans);
+  return _Harness(
+    container,
+    router,
+    messaging,
+    approvals,
+    alerts,
+    loans,
+    tokens,
+  );
 }
 
 void main() {
@@ -433,6 +470,129 @@ void main() {
 
       expect(h.messaging.permissionRequested, isFalse);
       expect(h.messaging.didRegister, isFalse);
+    });
+  });
+
+  group('sending the push ID to the backend', () {
+    setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+    _Switchable auth(_Harness h) =>
+        h.container.read(authControllerProvider.notifier) as _Switchable;
+
+    testWidgets('signed in: sends the ID FCM gives', (tester) async {
+      final h = await _pump(tester);
+
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.registered, [('fid-1', 'ANDROID')]);
+    });
+
+    testWidgets('on iOS, as IOS', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final h = await _pump(tester);
+
+        h.messaging.registered.add('fid-1');
+        await tester.pumpAndSettle();
+
+        expect(h.tokens.registered, [('fid-1', 'IOS')]);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('a new ID is sent again', (tester) async {
+      final h = await _pump(tester);
+
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+      h.messaging.registered.add('fid-2');
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.registered, [('fid-1', 'ANDROID'), ('fid-2', 'ANDROID')]);
+    });
+
+    testWidgets('a session renewal sends nothing new', (tester) async {
+      final h = await _pump(tester, auth: _Switchable.new);
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+
+      auth(h).renew('t-ana-2');
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.registered, hasLength(1));
+    });
+
+    testWidgets('signed out: sends nothing', (tester) async {
+      final h = await _pump(tester, signedIn: false);
+
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.registered, isEmpty);
+    });
+
+    testWidgets('signing out removes it, and the next user to sign in gets '
+        'it', (tester) async {
+      final h = await _pump(tester, auth: _Switchable.new);
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+
+      await auth(h).logout();
+      await tester.pumpAndSettle();
+      expect(h.tokens.unregistered, ['fid-1']);
+
+      // FCM doesn't announce the same ID again; the app still has it.
+      auth(h).signIn(_ben);
+      await tester.pumpAndSettle();
+      expect(h.tokens.registered, [('fid-1', 'ANDROID'), ('fid-1', 'ANDROID')]);
+    });
+
+    testWidgets('the same user signing in again sends it again', (
+      tester,
+    ) async {
+      final h = await _pump(tester, auth: _Switchable.new);
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+
+      await auth(h).logout();
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.registered, hasLength(2));
+    });
+
+    testWidgets('a failed call shows nothing and is tried again on the next '
+        'sign-in', (tester) async {
+      final h = await _pump(tester, auth: _Switchable.new);
+      h.tokens
+        ..registerError = const Failure('Offline')
+        ..unregisterError = const Failure('Offline');
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+      expect(h.tokens.registered, hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(h.location, '/approvals');
+
+      // Signing out still works when the backend can't be reached.
+      await auth(h).logout();
+      expect(h.container.read(authControllerProvider).value, isNull);
+      expect(h.tokens.unregistered, ['fid-1']);
+
+      h.tokens.registerError = null;
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      expect(h.tokens.registered, hasLength(2));
     });
   });
 }

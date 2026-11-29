@@ -1,0 +1,99 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/network/dio_client.dart';
+import '../../data/device_tokens_repository_impl.dart';
+import '../../domain/device_tokens_repository.dart';
+
+final deviceTokensRepositoryProvider = Provider<DeviceTokensRepository>(
+  (ref) => DeviceTokensRepositoryImpl(ref.watch(dioProvider)),
+);
+
+/// This phone's platform, as `POST /device-tokens` takes it.
+String get devicePlatform =>
+    defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID';
+
+/// Keeps the backend's list of phones to push to in step with who is signed
+/// in here (FR-2.1). Until the backend has this phone's push ID, no pushes
+/// reach it.
+///
+/// The ID is sent on every sign-in and app start, and again when FCM gives
+/// a new one. A failed call changes nothing on screen: the next sign-in,
+/// session renewal, app start or new ID tries again.
+class DeviceTokenSync {
+  DeviceTokenSync(this._ref);
+
+  final Ref _ref;
+
+  /// Signing out waits this long at most for the backend to drop the ID.
+  static const unregisterTimeout = Duration(seconds: 3);
+
+  /// This install's push ID from FCM. Kept for the whole run, so the next
+  /// user to sign in on this phone gets it too.
+  String? _token;
+
+  /// The signed-in user, or null.
+  String? _user;
+
+  /// The ID and user the backend has, or is being sent.
+  (String, String)? _sent;
+
+  DeviceTokensRepository get _repo => _ref.read(deviceTokensRepositoryProvider);
+
+  /// FCM registered this install, or gave it a new ID.
+  void tokenChanged(String token) {
+    _token = token;
+    unawaited(_send());
+  }
+
+  /// [user] (an id or email) is signed in. Calling it again for the same
+  /// user, as a session renewal does, sends nothing new.
+  void signedIn(String user) {
+    _user = user;
+    unawaited(_send());
+  }
+
+  /// The session ended without [unregister], e.g. the server rejected it.
+  /// The backend can't be told without a session; the next user to sign in
+  /// takes the ID over.
+  void signedOut() {
+    _user = null;
+    _sent = null;
+  }
+
+  /// Stops pushes to this phone for the user signing out. Call it while the
+  /// session is still valid: the backend only removes the caller's own ID.
+  /// Never throws, and gives up after [unregisterTimeout] so a slow network
+  /// doesn't hold up signing out.
+  Future<void> unregister() async {
+    final token = _token;
+    signedOut();
+    if (token == null) return;
+    try {
+      await _repo.unregister(token).timeout(unregisterTimeout);
+    } catch (e) {
+      // The next sign-in on this phone moves the ID to that user.
+      debugPrint('Could not stop push notifications for this phone: $e');
+    }
+  }
+
+  Future<void> _send() async {
+    final token = _token;
+    final user = _user;
+    if (token == null || user == null) return;
+    final target = (token, user);
+    if (_sent == target) return;
+    _sent = target;
+    try {
+      await _repo.register(token, devicePlatform);
+    } catch (e) {
+      // Never log the ID itself: it is a push credential.
+      debugPrint('Could not register this phone for push notifications: $e');
+      if (_sent == target) _sent = null;
+    }
+  }
+}
+
+final deviceTokenSyncProvider = Provider<DeviceTokenSync>(DeviceTokenSync.new);
