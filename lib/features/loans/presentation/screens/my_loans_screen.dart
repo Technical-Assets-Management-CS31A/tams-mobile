@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../routing/locations.dart';
@@ -67,42 +68,48 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
     // The freezes come with Pending Approvals (`GET /approvals/pending`).
     final approvals = ref.watch(approvalsControllerProvider).value;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (approvals != null && approvals.frozen) ...[
-                const SizedBox(height: 8),
-                FreezeBanner(
-                  freezes: approvals.freezes,
-                  // The loans themselves are listed below.
-                  showLoans: false,
+    // White like the shell header above it, as on Approvals.
+    return ColoredBox(
+      color: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (approvals != null && approvals.frozen) ...[
+                  const SizedBox(height: 8),
+                  FreezeBanner(
+                    freezes: approvals.freezes,
+                    // The loans themselves are listed below.
+                    showLoans: false,
+                  ),
+                ],
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('loan-history'),
+                    onPressed: () => context.push(loanHistoryLocation),
+                    style: BrandButtons.inline(BrandColors.primary),
+                    icon: const Icon(Icons.history_rounded, size: 18),
+                    label: const Text('History'),
+                  ),
                 ),
               ],
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  key: const Key('loan-history'),
-                  onPressed: () => context.push(loanHistoryLocation),
-                  icon: const Icon(Icons.history),
-                  label: const Text('History'),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        Expanded(child: _body(state, now)),
-      ],
+          Expanded(child: _body(state, now)),
+        ],
+      ),
     );
   }
 
   Widget _body(AsyncValue<LoansPage> state, DateTime now) {
     return switch (state) {
       AsyncValue(:final value?) => RefreshIndicator(
+        color: BrandColors.primary,
         onRefresh: _reload,
         child: value.items.isEmpty
             ? const _FillScrollable(
@@ -117,6 +124,7 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
             : _list(value, now),
       ),
       AsyncValue(:final error?) => RefreshIndicator(
+        color: BrandColors.primary,
         onRefresh: _reload,
         child: _FillScrollable(
           child: EmptyState(
@@ -125,14 +133,17 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
             message: error is Failure
                 ? error.message
                 : 'Something went wrong. Please try again.',
-            action: FilledButton.tonal(
+            action: FilledButton(
               onPressed: () => ref.invalidate(myLoansProvider),
+              style: BrandButtons.primary(),
               child: const Text('Try again'),
             ),
           ),
         ),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const Center(
+        child: CircularProgressIndicator(color: BrandColors.primary),
+      ),
     };
   }
 
@@ -151,7 +162,7 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
             child: Text(
               '$hidden more not shown',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: brandText(12, color: BrandColors.faint),
             ),
           );
         }
