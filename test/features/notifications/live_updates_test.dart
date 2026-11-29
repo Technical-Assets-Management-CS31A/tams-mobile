@@ -26,7 +26,7 @@ class _FakeConnection implements LiveConnection {
   final List<String> events_;
   final Future<String> Function() accessToken;
 
-  final _events = StreamController<String>.broadcast();
+  final _events = StreamController<LiveEvent>.broadcast();
   final _reconnected = StreamController<void>.broadcast();
   final _closed = StreamController<void>.broadcast();
 
@@ -37,7 +37,7 @@ class _FakeConnection implements LiveConnection {
   bool stopped = false;
 
   @override
-  Stream<String> get events => _events.stream;
+  Stream<LiveEvent> get events => _events.stream;
 
   @override
   Stream<void> get reconnected => _reconnected.stream;
@@ -55,7 +55,8 @@ class _FakeConnection implements LiveConnection {
   @override
   Future<void> stop() async => stopped = true;
 
-  void send(String event) => _events.add(event);
+  void send(String event, [Map<String, Object?> data = const {}]) =>
+      _events.add(LiveEvent(event, data));
   void reconnect() => _reconnected.add(null);
   void close() => _closed.add(null);
 }
@@ -265,6 +266,57 @@ void main() {
       h.last.send(event);
       await tester.pump();
       expect(h.loans.detailCalls, hasLength(calls + 1), reason: event);
+    }
+  });
+
+  testWidgets('staff skip new loans and item moves that are not on my '
+      'loans', (tester) async {
+    final h = await _start(tester);
+    h.loans.loans = [openLoan('a', dueAt: _now.add(const Duration(hours: 1)))];
+    h.container.listen(loanDetailProvider('a'), (_, _) {});
+    h.signIn(_fresh);
+    await tester.pump();
+
+    // From the `staff` group: someone else's loan, an item not on mine.
+    for (final (event, data) in [
+      (
+        'loan.created',
+        {'approvedByUserId': 'user-2', 'coordinatorUserId': null},
+      ),
+      ('asset.statusChanged', {'assetId': 'asset-z', 'newStatus': 'AVAILABLE'}),
+    ]) {
+      final loans = h.loans.listCalls;
+      final details = h.loans.detailCalls.length;
+      h.last.send(event, data);
+      // Riverpod may reload on the next frame rather than this one.
+      await tester.pumpAndSettle();
+      expect(h.loans.listCalls, loans, reason: event);
+      expect(h.loans.detailCalls, hasLength(details), reason: event);
+    }
+
+    // Mine: a loan I approved or coordinate, or my loan's item.
+    for (final (event, data) in [
+      ('loan.created', {'approvedByUserId': 'USER-1'}),
+      (
+        'loan.created',
+        {'approvedByUserId': 'user-2', 'coordinatorUserId': 'user-1'},
+      ),
+      (
+        'asset.statusChanged',
+        {'assetId': 'asset-a', 'newStatus': 'IN_TRANSIT'},
+      ),
+    ]) {
+      final loans = h.loans.listCalls;
+      final details = h.loans.detailCalls.length;
+      h.last.send(event, data);
+      // Riverpod may reload on the next frame rather than this one.
+      await tester.pumpAndSettle();
+      expect(h.loans.listCalls, loans + 1, reason: '$event $data');
+      expect(
+        h.loans.detailCalls,
+        hasLength(details + 1),
+        reason: '$event $data',
+      );
     }
   });
 

@@ -36,6 +36,7 @@ class LoanDetail {
     required this.assetName,
     required this.assetCode,
     required this.checkedOutAt,
+    this.assetId,
     this.custodyState,
     this.assetStatus,
     this.studentName,
@@ -70,6 +71,9 @@ class LoanDetail {
   /// The item's own status: IN_TRANSIT, IN_ROOM_VERIFIED, LOCATION_ANOMALY,
   /// AT_COUNTER, OVERDUE, MISSING...
   final String? assetStatus;
+
+  /// The item's id, which `asset.statusChanged` names instead of the loan.
+  final String? assetId;
   final String assetName;
   final String assetCode;
   final String? studentName;
