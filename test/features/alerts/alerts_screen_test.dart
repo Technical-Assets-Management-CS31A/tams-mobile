@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tams_mobile/core/errors/failures.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
+import 'package:tams_mobile/core/widgets/skeleton.dart';
 import 'package:tams_mobile/features/alerts/domain/entities/alert.dart';
 import 'package:tams_mobile/features/alerts/presentation/controllers/alerts_controller.dart';
 import 'package:tams_mobile/features/alerts/presentation/screens/alerts_screen.dart';
@@ -220,7 +221,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.listedPages, [1, 2]);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(Skeleton), findsNothing);
   });
 
   testWidgets('stops asking after the last page when a row was skipped', (
@@ -241,7 +242,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.listedPages, [1, 2, 3]);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(Skeleton), findsNothing);
   });
 
   testWidgets('signed out, nothing is fetched', (tester) async {

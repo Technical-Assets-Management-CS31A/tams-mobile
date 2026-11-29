@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../audit/presentation/controllers/audit_providers.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -42,6 +43,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _ => saved?.role ?? UserRole.unknown,
     };
     final employeeNo = profile?.employeeNo;
+    // Until the first answer, the employee number (which only the server
+    // knows) shows as a placeholder row under the saved details.
+    final firstLoad = state.isLoading && profile == null;
 
     return BrandPage(
       title: 'Profile',
@@ -50,7 +54,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           // Thin, so the saved details underneath stay readable.
           SizedBox(
             height: 2,
-            child: state.isLoading
+            child: state.isLoading && !firstLoad
                 ? const LinearProgressIndicator(
                     color: BrandColors.primary,
                     backgroundColor: BrandColors.field,
@@ -98,6 +102,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           icon: Icons.badge_outlined,
                           label: 'Employee no.',
                           value: employeeNo,
+                        )
+                      else if (firstLoad)
+                        const Skeleton(
+                          key: Key('profile-loading'),
+                          child: _DetailSkeleton(),
                         ),
                       _Detail(
                         icon: Icons.verified_user_outlined,
@@ -287,6 +296,37 @@ class _Detail extends StatelessWidget {
                 Text(label, style: brandText(12, color: BrandColors.muted)),
                 const SizedBox(height: 2),
                 Text(value, style: brandText(15, weight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A [_Detail] still loading: its icon, label and value.
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          const Bone(width: 20, height: 20, radius: 6),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BoneText(brandText(12), widthFactor: 0.3),
+                const SizedBox(height: 2),
+                BoneText(
+                  brandText(15, weight: FontWeight.w600),
+                  widthFactor: 0.45,
+                ),
               ],
             ),
           ),

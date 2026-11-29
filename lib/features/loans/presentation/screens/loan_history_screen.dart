@@ -6,10 +6,12 @@ import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../../routing/locations.dart';
 import '../../domain/entities/loan_detail.dart';
 import '../controllers/loan_history_controller.dart';
 import '../widgets/loan_card.dart';
+import '../widgets/loan_card_skeleton.dart';
 
 /// Loan History (FR-2.5): every loan I approved, open or closed, newest
 /// checkout first, with a status filter. Opened from My Loans.
@@ -77,8 +79,10 @@ class LoanHistoryScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              _ => const Center(
-                child: CircularProgressIndicator(color: BrandColors.primary),
+              _ => const SkeletonList(
+                item: LoanCardSkeleton(closed: true),
+                padding: EdgeInsets.all(16),
+                spacing: 10,
               ),
             },
           ),
@@ -116,12 +120,7 @@ class LoanHistoryScreen extends ConsumerWidget {
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => controller.loadMore(),
           );
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: CircularProgressIndicator(color: BrandColors.primary),
-            ),
-          );
+          return const Skeleton(child: LoanCardSkeleton(closed: true));
         }
         final loan = loans[i];
         return LoanCard(

@@ -11,9 +11,11 @@ import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/confirm_sheet.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../domain/entities/pending_approval.dart';
 import '../controllers/approvals_controller.dart';
 import '../widgets/approval_card.dart';
+import '../widgets/approval_card_skeleton.dart';
 import '../widgets/approve_sheet.dart';
 import '../widgets/freeze_banner.dart';
 
@@ -146,8 +148,11 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
           onRetry: _controller.refresh,
         ),
       ),
-      _ => const Center(
-        child: CircularProgressIndicator(color: BrandColors.primary),
+      _ => const SkeletonList(
+        item: ApprovalCardSkeleton(),
+        padding: EdgeInsets.all(16),
+        spacing: 12,
+        count: 4,
       ),
     };
   }

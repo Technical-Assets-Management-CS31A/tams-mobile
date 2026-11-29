@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tams_mobile/core/errors/failures.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
 import 'package:tams_mobile/core/utils/clock.dart';
+import 'package:tams_mobile/core/widgets/skeleton.dart';
 import 'package:tams_mobile/features/loans/data/repositories/loans_repository_impl.dart';
 import 'package:tams_mobile/features/loans/domain/entities/loan_detail.dart';
 import 'package:tams_mobile/features/loans/presentation/controllers/loan_detail_provider.dart';
@@ -175,7 +176,7 @@ void main() {
         (LoanHistoryFilter.all, 1),
         (LoanHistoryFilter.all, 2),
       ]);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Skeleton), findsNothing);
     });
 
     FakeLoansRepository fiveLoans() => FakeLoansRepository()
@@ -217,7 +218,7 @@ void main() {
         (LoanHistoryFilter.all, 2),
         (LoanHistoryFilter.all, 3),
       ]);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Skeleton), findsNothing);
     });
 
     testWidgets('a renewed token keeps the pages loaded', (tester) async {
@@ -264,14 +265,14 @@ void main() {
       }
 
       expect(repo.historyCalls, contains((LoanHistoryFilter.returned, 2)));
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Skeleton), findsNothing);
 
       // All's late page is dropped, not added to Returned's list.
       held.complete();
       await tester.pumpAndSettle();
       await scrollToEnd(tester);
       expect(find.text('Item 4'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Skeleton), findsNothing);
     });
 
     testWidgets('a failed page offers a retry instead of spinning', (
@@ -286,7 +287,7 @@ void main() {
 
       final retry = find.byKey(const ValueKey('history-load-more-retry'));
       expect(retry, findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Skeleton), findsNothing);
       // Nothing retries on its own while the row shows.
       expect(repo.historyCalls, [
         (LoanHistoryFilter.all, 1),
@@ -308,7 +309,7 @@ void main() {
       await tester.tap(retry);
       await tester.pumpAndSettle();
       expect(retry, findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Skeleton), findsNothing);
       expect(repo.historyCalls.last, (LoanHistoryFilter.all, 2));
       expect(repo.historyCalls, hasLength(3));
     });

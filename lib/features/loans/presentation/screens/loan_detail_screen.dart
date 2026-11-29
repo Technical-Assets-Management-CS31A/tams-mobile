@@ -9,6 +9,7 @@ import '../../../../core/utils/clock.dart';
 import '../../../../core/utils/time_format.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../domain/entities/loan_detail.dart';
 import '../controllers/loan_detail_provider.dart';
 
@@ -41,9 +42,7 @@ class LoanDetailScreen extends ConsumerWidget {
           error: error,
           onRetry: () => ref.invalidate(loanDetailProvider(loanId)),
         ),
-        _ => const Center(
-          child: CircularProgressIndicator(color: BrandColors.primary),
-        ),
+        _ => const Skeleton(child: _BodySkeleton()),
       },
     );
   }
@@ -189,6 +188,188 @@ class _Body extends ConsumerWidget {
     'ANOMALY' => 'Not checked in at the room in time',
     _ => null,
   };
+}
+
+/// [_Body] still loading: the item card, four facts (borrower, room,
+/// checked out, due) and three activity entries.
+class _BodySkeleton extends StatelessWidget {
+  const _BodySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      primary: false,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        _Panel(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Bone(width: 44, height: 44, radius: 12),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BoneText(
+                      brandText(
+                        18,
+                        weight: FontWeight.w700,
+                      ).copyWith(height: 1.3),
+                      widthFactor: 0.65,
+                    ),
+                    const SizedBox(height: 2),
+                    BoneText(
+                      brandText(13).copyWith(height: 1.35),
+                      widthFactor: 0.4,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const BonePill(width: 60),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        const _Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _FactSkeleton(sub: true),
+              _Hairline(),
+              _FactSkeleton(sub: true),
+              _Hairline(),
+              _FactSkeleton(),
+              _Hairline(),
+              _FactSkeleton(sub: true),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: BoneText(brandText(15, weight: FontWeight.w700), width: 64),
+        ),
+        const _Panel(
+          padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            children: [
+              _ActivitySkeleton(first: true),
+              _ActivitySkeleton(),
+              _ActivitySkeleton(last: true),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A [_Fact] still loading.
+class _FactSkeleton extends StatelessWidget {
+  const _FactSkeleton({this.sub = false});
+
+  final bool sub;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Bone(width: 36, height: 36, radius: 10),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BoneText(
+                  brandText(13).copyWith(height: 1.35),
+                  widthFactor: 0.3,
+                ),
+                const SizedBox(height: 2),
+                BoneText(
+                  brandText(14, weight: FontWeight.w600).copyWith(height: 1.35),
+                  widthFactor: 0.6,
+                ),
+                if (sub) ...[
+                  const SizedBox(height: 2),
+                  BoneText(
+                    brandText(12.5).copyWith(height: 1.35),
+                    widthFactor: 0.45,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// An [_ActivityRow] still loading: the dot, joined to its neighbours, the
+/// event and its time.
+class _ActivitySkeleton extends StatelessWidget {
+  const _ActivitySkeleton({this.first = false, this.last = false});
+
+  final bool first;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 16,
+          child: Column(
+            children: [
+              Container(
+                width: 2,
+                height: 7,
+                color: first ? Colors.transparent : BrandColors.line,
+              ),
+              const Bone.circle(10),
+              Expanded(
+                child: Container(
+                  width: 2,
+                  color: last ? Colors.transparent : BrandColors.line,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: last ? 0 : 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: BoneText(
+                    brandText(
+                      14,
+                      weight: FontWeight.w600,
+                    ).copyWith(height: 1.35),
+                    widthFactor: 0.55,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                BoneText(brandText(12.5).copyWith(height: 1.5), width: 72),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// White card with a hairline, as on the loan cards.

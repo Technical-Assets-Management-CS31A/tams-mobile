@@ -7,12 +7,14 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../../routing/locations.dart';
 import '../../../approvals/presentation/controllers/approvals_controller.dart';
 import '../../../approvals/presentation/widgets/freeze_banner.dart';
 import '../../domain/entities/loan_detail.dart';
 import '../controllers/loan_detail_provider.dart';
 import '../widgets/loan_card.dart';
+import '../widgets/loan_card_skeleton.dart';
 
 /// My Loans (PRD 6.6, FR-2.5): the open loans I approved, each with its
 /// live status (At Counter, In Transit, Verified in Room, Overdue) and a
@@ -133,8 +135,10 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
           ),
         ),
       ),
-      _ => const Center(
-        child: CircularProgressIndicator(color: BrandColors.primary),
+      _ => const SkeletonList(
+        item: LoanCardSkeleton(),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+        spacing: 10,
       ),
     };
   }

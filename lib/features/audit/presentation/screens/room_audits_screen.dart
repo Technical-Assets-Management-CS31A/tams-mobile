@@ -7,6 +7,7 @@ import '../../../../core/utils/clock.dart';
 import '../../../../core/utils/time_format.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/entities/audit_room.dart';
 import '../controllers/audit_providers.dart';
@@ -83,8 +84,11 @@ class RoomAuditsScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                _ => const Center(
-                  child: CircularProgressIndicator(color: BrandColors.primary),
+                _ => const SkeletonList(
+                  item: _AuditCardSkeleton(),
+                  padding: EdgeInsets.all(16),
+                  spacing: 12,
+                  count: 4,
                 ),
               },
             ),
@@ -180,6 +184,61 @@ class _AuditCard extends StatelessWidget {
             roomCode: roomCode,
             status: audit.status,
             onSignedOff: (_) => onSignedOff(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An [_AuditCard] still loading: the tick tile, when it was completed and
+/// how much was found, the three count pills, and Open report and Share.
+class _AuditCardSkeleton extends StatelessWidget {
+  const _AuditCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return BrandCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Bone(width: 44, height: 44, radius: 12),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BoneText(
+                      brandText(15, weight: FontWeight.w600),
+                      widthFactor: 0.7,
+                    ),
+                    const SizedBox(height: 2),
+                    BoneText(brandText(13), widthFactor: 0.4),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              BonePill(width: 76),
+              BonePill(width: 88),
+              BonePill(width: 82),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Row(
+            children: [
+              Expanded(child: BoneButton()),
+              SizedBox(width: 10),
+              Expanded(child: BoneButton()),
+            ],
           ),
         ],
       ),
