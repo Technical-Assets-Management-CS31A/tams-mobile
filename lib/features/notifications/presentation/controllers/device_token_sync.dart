@@ -40,6 +40,10 @@ class DeviceTokenSync {
   /// The ID and user the backend has, or is being sent.
   (String, String)? _sent;
 
+  /// The register call in flight, if any. Signing out waits for it, so the
+  /// backend can't get the unregister first.
+  Future<void>? _sending;
+
   DeviceTokensRepository get _repo => _ref.read(deviceTokensRepositoryProvider);
 
   /// FCM registered this install, or gave it a new ID.
@@ -69,14 +73,21 @@ class DeviceTokenSync {
   /// doesn't hold up signing out.
   Future<void> unregister() async {
     final token = _token;
+    final sending = _sending;
     signedOut();
     if (token == null) return;
     try {
-      await _repo.unregister(token).timeout(unregisterTimeout);
+      await _unregister(token, after: sending).timeout(unregisterTimeout);
     } catch (e) {
       // The next sign-in on this phone moves the ID to that user.
       debugPrint('Could not stop push notifications for this phone: $e');
     }
+  }
+
+  Future<void> _unregister(String token, {Future<void>? after}) async {
+    // Its result doesn't matter: the unregister undoes it either way.
+    await after;
+    await _repo.unregister(token);
   }
 
   Future<void> _send() async {
@@ -86,6 +97,11 @@ class DeviceTokenSync {
     final target = (token, user);
     if (_sent == target) return;
     _sent = target;
+    await (_sending = _register(token, target));
+  }
+
+  /// Never throws.
+  Future<void> _register(String token, (String, String) target) async {
     try {
       await _repo.register(token, devicePlatform);
     } catch (e) {

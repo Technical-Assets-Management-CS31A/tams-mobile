@@ -626,6 +626,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.tokens.registered, hasLength(2));
     });
+
+    testWidgets('signing out waits for a register call in flight', (
+      tester,
+    ) async {
+      final h = await _pump(tester, auth: _Switchable.new);
+      final registering = Completer<void>();
+      h.tokens.whileRegistering = () => registering.future;
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      h.messaging.registered.add('fid-1');
+      await tester.pump();
+
+      final loggedOut = auth(h).logout();
+      await tester.pump();
+      expect(h.tokens.unregistered, isEmpty);
+
+      registering.complete();
+      await loggedOut;
+      expect(h.tokens.unregistered, ['fid-1']);
+    });
   });
 }
 
