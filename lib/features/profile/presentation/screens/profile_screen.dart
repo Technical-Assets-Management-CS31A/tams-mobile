@@ -50,10 +50,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           // Thin, so the saved details underneath stay readable.
           SizedBox(
             height: 2,
-            child: state.isLoading ? const LinearProgressIndicator() : null,
+            child: state.isLoading
+                ? const LinearProgressIndicator(
+                    color: BrandColors.primary,
+                    backgroundColor: BrandColors.field,
+                  )
+                : null,
           ),
           Expanded(
             child: RefreshIndicator(
+              color: BrandColors.primary,
               onRefresh: () async {
                 ref.invalidate(profileProvider);
                 try {
@@ -299,10 +305,7 @@ class _LoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final error = this.error;
-    final message = error is Failure
-        ? error.message
-        : 'Something went wrong. Please try again.';
+    final message = Failure.messageOf(error);
 
     return Container(
       key: const Key('profile-load-error'),
@@ -322,7 +325,11 @@ class _LoadError extends StatelessWidget {
               style: brandText(13, color: BrandColors.warning),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          TextButton(
+            onPressed: onRetry,
+            style: BrandButtons.inline(BrandColors.warning),
+            child: const Text('Retry'),
+          ),
         ],
       ),
     );
