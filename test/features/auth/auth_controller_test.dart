@@ -214,6 +214,109 @@ void main() {
       expect(await storage.readName(), 'Juan Dela Cruz');
     });
 
+    group('renewing the token', () {
+      Future<(ProviderContainer, RouteHttpAdapter)> withRefreshToken(
+        FutureOr<Reply> Function(RequestOptions) refresh,
+      ) async {
+        FlutterSecureStorage.setMockInitialValues({
+          'auth_token': fakeJwt(
+            DateTime.now().add(const Duration(minutes: 10)),
+          ),
+          'auth_refresh_token': 'rt-1',
+          'auth_email': 'a@b.com',
+          'auth_user_id': 'user-9',
+          'auth_role': 'CUSTODIAN',
+          'auth_name': 'Juan',
+        });
+        final adapter = RouteHttpAdapter(refresh);
+        final c = makeContainer(adapter);
+        await c.read(authControllerProvider.future);
+        return (c, adapter);
+      }
+
+      Reply renewed(RequestOptions r) =>
+          ok({'accessToken': 'new-token', 'refreshToken': 'rt-2'});
+
+      test('a new role renews the token before the tabs change', () async {
+        final (c, adapter) = await withRefreshToken(renewed);
+        final roles = <UserRole?>[];
+        c.listen(authControllerProvider, (_, next) {
+          // The new role must never be shown with the old token.
+          final user = next.value;
+          if (user?.role == UserRole.instructor) {
+            expect(user?.token, 'new-token');
+          }
+          roles.add(user?.role);
+        });
+
+        await c
+            .read(authControllerProvider.notifier)
+            .applyProfile(
+              id: 'user-9',
+              role: UserRole.instructor,
+              name: 'Juan',
+            );
+
+        expect(adapter.to('POST', '/auth/refresh').single.data, {
+          'refreshToken': 'rt-1',
+        });
+        final user = c.read(authControllerProvider).value;
+        expect(user?.role, UserRole.instructor);
+        expect(user?.token, 'new-token');
+        expect(c.read(authTokenProvider), 'new-token');
+        expect(roles.last, UserRole.instructor);
+      });
+
+      test('a new name alone keeps the token', () async {
+        final (c, adapter) = await withRefreshToken(renewed);
+
+        await c
+            .read(authControllerProvider.notifier)
+            .applyProfile(
+              id: 'user-9',
+              role: UserRole.custodian,
+              name: 'Juan Dela Cruz',
+            );
+
+        expect(adapter.requests, isEmpty);
+        expect(c.read(authControllerProvider).value?.name, 'Juan Dela Cruz');
+      });
+
+      test('offline, the new role still applies', () async {
+        final (c, _) = await withRefreshToken(offline);
+
+        await c
+            .read(authControllerProvider.notifier)
+            .applyProfile(
+              id: 'user-9',
+              role: UserRole.instructor,
+              name: 'Juan',
+            );
+
+        expect(c.read(authControllerProvider).value?.role, UserRole.instructor);
+        expect(await storage.readRole(), 'INSTRUCTOR');
+      });
+
+      test('signing out during the renewal applies nothing', () async {
+        final gate = Completer<Reply>();
+        final (c, _) = await withRefreshToken((_) => gate.future);
+        final auth = c.read(authControllerProvider.notifier);
+
+        final applying = auth.applyProfile(
+          id: 'user-9',
+          role: UserRole.instructor,
+          name: 'Juan',
+        );
+        await pumpEventQueue();
+        await auth.logout();
+        gate.complete(renewed(RequestOptions()));
+        await applying;
+
+        expect(c.read(authControllerProvider).value, isNull);
+        expect(await storage.readRole(), isNull);
+      });
+    });
+
     test("another user's profile changes nothing", () async {
       final c = await signedIn();
 

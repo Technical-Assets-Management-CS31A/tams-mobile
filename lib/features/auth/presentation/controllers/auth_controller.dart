@@ -6,6 +6,7 @@ import 'package:tams_mobile/features/auth/data/repositories/auth_repository_impl
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/token_provider.dart';
+import '../../../../core/network/token_refresher.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../../../core/utils/jwt.dart';
 import '../../../notifications/presentation/controllers/device_token_sync.dart';
@@ -117,18 +118,25 @@ class AuthController extends AsyncNotifier<User?> {
 
   /// Takes the role and name from `GET /auth/me` for user [id], since an
   /// admin may have changed them since sign-in. A new role changes the tabs
-  /// at once. Ignored when another user has signed in meanwhile, and an
-  /// unknown role keeps the one we have.
+  /// once the token is renewed, since the backend may authorise by the
+  /// token's role claim. Ignored when another user has signed in meanwhile,
+  /// and an unknown role keeps the one we have.
   Future<void> applyProfile({
     required String id,
     required UserRole role,
     required String? name,
   }) async {
+    final before = state.value;
+    if (before == null || (before.id != null && before.id != id)) return;
+    final newRole = role == UserRole.unknown ? before.role : role;
+    final newName = name ?? before.name;
+    if (newRole == before.role && newName == before.name) return;
+    if (newRole != before.role) await _renewToken(before.token);
+    // Renewing updates the token in state; signing out clears it.
     final user = state.value;
-    if (user == null || (user.id != null && user.id != id)) return;
-    final newRole = role == UserRole.unknown ? user.role : role;
-    final newName = name ?? user.name;
-    if (newRole == user.role && newName == user.name) return;
+    if (user == null || user.id != before.id || user.email != before.email) {
+      return;
+    }
     state = AsyncData(user.withProfile(role: newRole, name: newName));
     try {
       await ref
@@ -140,6 +148,18 @@ class AuthController extends AsyncNotifier<User?> {
     } catch (e) {
       // This session keeps the new values; the next start reloads them.
       debugPrint('Could not save the profile: $e');
+    }
+  }
+
+  /// Best effort: without a new token the old role's claim stays until the
+  /// token expires and the interceptor renews it.
+  Future<void> _renewToken(String token) async {
+    try {
+      await ref
+          .read(tokenRefresherProvider)
+          .renew(ref.read(dioProvider), token);
+    } catch (e) {
+      debugPrint('Could not renew the token for the new role: $e');
     }
   }
 

@@ -8,11 +8,14 @@ import 'token_provider.dart';
 const skipAuthKey = 'skipAuth';
 const retriedKey = 'authRetried';
 
+/// Shared by the Dio interceptor, which renews on a 401, and the auth
+/// controller, which renews when `/auth/me` reports a new role.
+final tokenRefresherProvider = Provider<TokenRefresher>(TokenRefresher.new);
+
 class TokenRefresher {
-  TokenRefresher(this._ref, this._dio);
+  TokenRefresher(this._ref);
 
   final Ref _ref;
-  final Dio _dio;
   Future<String?>? _running;
 
   /// The last expired token and the token it was renewed to.
@@ -26,17 +29,22 @@ class TokenRefresher {
     return _renewed == (sent, current) ? current : null;
   }
 
-  Future<String?> renew(String expired) =>
-      _running ??= _renew(expired).whenComplete(() => _running = null);
+  /// Swaps [expired] (or any token the backend should reissue, e.g. after a
+  /// role change) for a new one. Null when the refresh token was refused or
+  /// the session changed meanwhile; throws [DioException] when offline.
+  /// [dio] is the app's client (`dioProvider`), passed in because its
+  /// interceptor uses this refresher.
+  Future<String?> renew(Dio dio, String expired) =>
+      _running ??= _renew(dio, expired).whenComplete(() => _running = null);
 
-  Future<String?> _renew(String expired) async {
+  Future<String?> _renew(Dio dio, String expired) async {
     final storage = _ref.read(tokenStorageProvider);
     final refreshToken = await storage.readRefreshToken();
     if (refreshToken == null) return null;
 
     final Response<Object?> res;
     try {
-      res = await _dio.post<Object?>(
+      res = await dio.post<Object?>(
         ApiConstants.refreshPath,
         data: {'refreshToken': refreshToken},
         options: Options(extra: {skipAuthKey: true}),
