@@ -107,7 +107,7 @@ void main() {
       test('unexpected body $body is a readable failure', () async {
         expect(
           await failureMessage(FakeHttpAdapter(body: body)),
-          'Unexpected response from the server.',
+          'Something went wrong on our end. Please try again.',
         );
       });
     }
@@ -172,7 +172,7 @@ void main() {
     test('HTTP 500 is reported as a server error', () async {
       expect(
         await failureMessage(FakeHttpAdapter(statusCode: 500)),
-        'Server error. Please try again later.',
+        'TAMS is having trouble right now. Please try again in a few minutes.',
       );
     });
 

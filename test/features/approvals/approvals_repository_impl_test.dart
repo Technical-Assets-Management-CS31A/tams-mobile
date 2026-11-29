@@ -196,7 +196,7 @@ void main() {
           isA<Failure>().having(
             (f) => f.message,
             'message',
-            'Unexpected response from the server.',
+            'Something went wrong on our end. Please try again.',
           ),
         ),
       );

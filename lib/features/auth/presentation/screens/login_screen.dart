@@ -59,11 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     // Only Failure messages are written for users.
-    final error = !auth.hasError
-        ? null
-        : auth.error is Failure
-        ? (auth.error as Failure).message
-        : 'Something went wrong. Please try again.';
+    final error = auth.hasError ? Failure.messageOf(auth.error) : null;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,

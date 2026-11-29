@@ -57,7 +57,7 @@ class AuditRepositoryImpl implements AuditRepository {
     } on DioException catch (e) {
       throw failureOf(e);
     } on FormatException {
-      throw const AuditFailure('Unexpected response from the server.');
+      throw AuditFailure(Failure.unexpected.message);
     }
   }
 

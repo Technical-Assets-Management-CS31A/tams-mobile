@@ -17,7 +17,7 @@ class AlertsRepositoryImpl implements AlertsRepository {
     } on DioException catch (e) {
       throw Failure.fromDio(e);
     } on FormatException {
-      throw const Failure('Unexpected response from the server.');
+      throw Failure.unexpected;
     }
   }
 

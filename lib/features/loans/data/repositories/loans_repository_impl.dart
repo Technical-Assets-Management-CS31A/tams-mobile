@@ -31,7 +31,7 @@ class LoansRepositoryImpl implements LoansRepository {
     } on DioException catch (e) {
       throw Failure.fromDio(e);
     } on FormatException {
-      throw const Failure('Unexpected response from the server.');
+      throw Failure.unexpected;
     }
   }
 
@@ -59,7 +59,7 @@ class LoansRepositoryImpl implements LoansRepository {
     } on DioException catch (e) {
       throw Failure.fromDio(e);
     } on FormatException {
-      throw const Failure('Unexpected response from the server.');
+      throw Failure.unexpected;
     }
   }
 
@@ -75,7 +75,7 @@ class LoansRepositoryImpl implements LoansRepository {
       }
       throw Failure.fromDio(e);
     } on FormatException {
-      throw const Failure('Unexpected response from the server.');
+      throw Failure.unexpected;
     }
   }
 }

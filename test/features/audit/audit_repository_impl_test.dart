@@ -252,7 +252,7 @@ void main() {
         isA<AuditFailure>().having(
           (f) => f.message,
           'message',
-          'Unexpected response from the server.',
+          'Something went wrong on our end. Please try again.',
         ),
       ),
     );

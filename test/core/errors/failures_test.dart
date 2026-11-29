@@ -108,10 +108,44 @@ void main() {
     });
 
     test('400/403/404 without a message use a default', () {
-      expect(fromStatus(400).message, 'The request was invalid.');
+      expect(
+        fromStatus(400).message,
+        "That didn't work. Please check and try again.",
+      );
       expect(fromStatus(403).message, "You don't have permission to do that.");
-      expect(fromStatus(404).message, 'Not found.');
-      expect(fromStatus(404, body: 'html page').message, 'Not found.');
+      const notFound = "We couldn't find that. It may have been removed.";
+      expect(fromStatus(404).message, notFound);
+      expect(fromStatus(404, body: 'html page').message, notFound);
+    });
+
+    test('technical backend messages are never shown', () {
+      for (final text in [
+        r'The JSON value could not be converted to System.Guid. Path: $.roomId',
+        'System.InvalidOperationException: Sequence contains no elements',
+        'Object reference not set to an instance of an object (null).',
+        '<!DOCTYPE html><html>Bad Request</html>',
+      ]) {
+        expect(
+          fromStatus(400, body: {'detail': text}).message,
+          "That didn't work. Please check and try again.",
+          reason: text,
+        );
+      }
+    });
+
+    test('a technical detail falls back to a readable validation error', () {
+      expect(
+        fromStatus(
+          400,
+          body: {
+            'detail': r'Path: $.email',
+            'errors': {
+              'email': ['Email is required.'],
+            },
+          },
+        ).message,
+        'Email is required.',
+      );
     });
 
     test('5xx stays generic even if the body has details', () {
@@ -120,12 +154,38 @@ void main() {
           500,
           body: errorResponse('NullReferenceException at ...'),
         ).message,
-        'Server error. Please try again later.',
+        'TAMS is having trouble right now. Please try again in a few minutes.',
       );
     });
 
-    test('other statuses include the code', () {
-      expect(fromStatus(409).message, 'Request failed (409).');
+    test('other statuses never show the status code', () {
+      expect(
+        fromStatus(409).message,
+        'This was changed in the meantime. Refresh and try again.',
+      );
+      expect(
+        fromStatus(429).message,
+        'Too many attempts. Please wait a moment and try again.',
+      );
+      expect(
+        fromStatus(418).message,
+        'Something went wrong. Please try again.',
+      );
+      expect(
+        fromStatus(418, body: {'detail': 'Room is closed.'}).message,
+        'Room is closed.',
+      );
+    });
+
+    test('messageOf hides the text of errors that are not Failures', () {
+      expect(
+        Failure.messageOf(const Failure('Room is closed.')),
+        'Room is closed.',
+      );
+      expect(
+        Failure.messageOf(StateError('Bad state: no element')),
+        'Something went wrong. Please try again.',
+      );
     });
 
     test('toString returns the message', () {
