@@ -281,7 +281,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text("Couldn't load rooms"), findsOneWidget);
     expect(
-      find.text('The server took longer than 20 seconds to answer.'),
+      find.text('TAMS is taking too long to respond. Please try again.'),
       findsOneWidget,
     );
 
@@ -303,7 +303,7 @@ void main() {
     expect(find.text('Computer Lab 1'), findsOneWidget);
     expect(
       find.text(
-        'The server took longer than 20 seconds to answer. '
+        'TAMS is taking too long to respond. Please try again. '
         'Showing saved rooms.',
       ),
       findsOneWidget,

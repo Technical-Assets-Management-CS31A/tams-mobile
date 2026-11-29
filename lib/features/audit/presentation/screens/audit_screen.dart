@@ -8,6 +8,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/network/connectivity.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
+import '../../../../core/widgets/confirm_sheet.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../routing/locations.dart';
 import '../../domain/entities/audit.dart';
@@ -84,15 +85,25 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
           Expanded(
             child: switch (rooms) {
               AsyncValue(:final value?) => RefreshIndicator(
+                color: BrandColors.primary,
                 onRefresh: _refresh,
                 child: value.rooms.isEmpty
                     ? _FillScrollable(
                         child: EmptyState(
-                          icon: Icons.meeting_room_outlined,
+                          icon: value.query.isEmpty
+                              ? Icons.meeting_room_outlined
+                              : Icons.search_off_rounded,
                           title: value.query.isEmpty
                               ? 'No rooms yet'
                               : 'No rooms match "${value.query}"',
-                          message: value.cached
+                          message: value.query.isNotEmpty
+                              ? value.cached
+                                    ? 'Only rooms saved on this phone are '
+                                          'searched while offline. Check the '
+                                          'spelling or try another search.'
+                                    : 'Check the spelling or try another '
+                                          'search.'
+                              : value.cached
                               ? 'Rooms you have opened while online are saved '
                                     'here for offline audits.'
                               : 'Rooms set up by staff will appear here.',
@@ -101,19 +112,13 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                     : _list(value, overview, online, now),
               ),
               AsyncValue(:final error?) => RefreshIndicator(
+                color: BrandColors.primary,
                 onRefresh: _refresh,
                 child: _FillScrollable(
-                  child: EmptyState(
-                    icon: Icons.cloud_off_outlined,
+                  child: ErrorState(
                     title: "Couldn't load rooms",
-                    message: error is Failure
-                        ? error.message
-                        : 'Something went wrong. Please try again.',
-                    action: FilledButton(
-                      onPressed: _refresh,
-                      style: BrandButtons.primary(),
-                      child: const Text('Try again'),
-                    ),
+                    error: error,
+                    onRetry: _refresh,
                   ),
                 ),
               ),
@@ -150,7 +155,8 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
             child: TextButton.icon(
               key: const ValueKey('rooms-load-more-retry'),
               onPressed: _rooms.loadMore,
-              icon: const Icon(Icons.refresh),
+              style: BrandButtons.inline(BrandColors.primary),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text("Couldn't load more. Try again"),
             ),
           );
@@ -193,7 +199,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
     } on Failure catch (f) {
       _say(f.message);
     } catch (_) {
-      _say('Something went wrong. Please try again.');
+      _say(Failure.genericMessage);
     } finally {
       if (mounted) setState(() => _busy.remove(room.id));
     }
@@ -218,28 +224,17 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
   });
 
   Future<void> _discard(AuditRoom room, LocalAudit audit) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard this audit?'),
-        content: Text(
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Discard this audit?',
+      message:
           'The audit of ${room.code} was completed on another device. '
           "Scans on this phone that didn't sync will be deleted.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('discard-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Discard',
+      confirmKey: const Key('discard-confirm'),
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _run(room, () async {
       final revision = ref.read(auditRevisionProvider.notifier);
       final service = await ref.read(auditSessionServiceProvider.future);

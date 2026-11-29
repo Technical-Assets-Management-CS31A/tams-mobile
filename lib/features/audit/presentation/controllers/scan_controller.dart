@@ -219,7 +219,7 @@ class ScanController extends AsyncNotifier<ScanSession> {
     ScanResult.pending => ScanFeedback(
       kind: ScanFeedbackKind.pending,
       title: "Not on this room's roster",
-      detail: 'Checked against the server when it syncs.',
+      detail: "We'll check where it belongs once your scans sync.",
       serial: ++_serial,
     ),
     ScanResult.misplaced => ScanFeedback(

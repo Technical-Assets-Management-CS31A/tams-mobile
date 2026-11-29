@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/connectivity.dart';
 import '../../../../core/theme/brand.dart';
+import '../../../../core/widgets/confirm_sheet.dart';
 import '../../domain/entities/audit.dart';
 import '../controllers/audit_providers.dart';
 import '../controllers/audit_reports.dart';
@@ -39,7 +40,7 @@ class _ReportActionsState extends ConsumerState<ReportActions> {
     } on Failure catch (f) {
       _say(f.message);
     } catch (_) {
-      _say('Something went wrong. Please try again.');
+      _say(Failure.genericMessage);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -162,27 +163,14 @@ class _ReportActionsState extends ConsumerState<ReportActions> {
       : Icon(icon, size: 18);
 
   Future<void> _signOff() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sign off this audit?'),
-        content: const Text(
-          'Signing off confirms the results. It cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('sign-off-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sign off'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Sign off this audit?',
+      message: 'Signing off confirms the results. It cannot be undone.',
+      confirmLabel: 'Sign off',
+      confirmKey: const Key('sign-off-confirm'),
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _run('sign-off', () async {
       final audit = await ref
           .read(auditRepositoryProvider)

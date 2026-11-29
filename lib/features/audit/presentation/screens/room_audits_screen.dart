@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/network/connectivity.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
@@ -43,6 +42,7 @@ class RoomAuditsScreen extends ConsumerWidget {
       body: !online
           ? const EmptyState(
               icon: Icons.cloud_off_outlined,
+              tone: EmptyStateTone.problem,
               title: "You're offline",
               message: 'Connect to the internet to see past audits.',
             )
@@ -76,12 +76,10 @@ class RoomAuditsScreen extends ConsumerWidget {
                 AsyncValue(:final error?) => ListView(
                   children: [
                     const SizedBox(height: 80),
-                    EmptyState(
-                      icon: Icons.cloud_off_outlined,
+                    ErrorState(
                       title: "Couldn't load past audits",
-                      message: error is Failure
-                          ? error.message
-                          : 'Something went wrong. Please try again.',
+                      error: error,
+                      onRetry: () => ref.invalidate(roomAuditsProvider(roomId)),
                     ),
                   ],
                 ),

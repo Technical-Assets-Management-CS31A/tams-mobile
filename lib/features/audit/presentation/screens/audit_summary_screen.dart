@@ -7,7 +7,6 @@ import '../../../../core/theme/brand.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../domain/entities/audit.dart';
-import '../../domain/entities/audit_failure.dart';
 import '../../domain/entities/audit_scan.dart';
 import '../../domain/entities/roster.dart';
 import '../controllers/audit_providers.dart';
@@ -43,12 +42,12 @@ class _AuditSummaryScreenState extends ConsumerState<AuditSummaryScreen> {
       trailing: ConnectionChip(online: online),
       body: switch (session) {
         AsyncValue(:final value?) => _body(value, online),
-        AsyncValue(:final error?) => EmptyState(
-          icon: Icons.error_outline,
+        AsyncValue(:final error?) => ErrorState(
+          icon: Icons.error_outline_rounded,
           title: "Couldn't open this audit",
-          message: error is Failure
-              ? error.message
-              : 'Something went wrong. Please try again.',
+          error: error,
+          retryLabel: 'Go back',
+          onRetry: () => Navigator.of(context).maybePop(),
         ),
         _ => const Center(
           child: CircularProgressIndicator(color: BrandColors.primary),
@@ -95,7 +94,7 @@ class _AuditSummaryScreenState extends ConsumerState<AuditSummaryScreen> {
       return '${waitingLabel(session.unsynced)}. Sync them to submit.';
     }
     if (session.audit.serverId == null) {
-      return "This audit hasn't reached the server yet. Sync it first.";
+      return "This audit hasn't synced yet. Sync it first.";
     }
     return null;
   }
@@ -269,10 +268,11 @@ class _AuditSummaryScreenState extends ConsumerState<AuditSummaryScreen> {
       final service = await ref.read(auditSessionServiceProvider.future);
       final detail = await service.complete(audit);
       if (mounted) setState(() => _completed = detail);
-    } on AuditFailure catch (f) {
-      _say(f.message);
     } on Failure catch (f) {
       _say(f.message);
+    } catch (e) {
+      debugPrint('Could not submit the audit: $e');
+      _say(Failure.genericMessage);
     } finally {
       revision.bump();
       if (mounted) setState(() => _submitting = false);
@@ -356,7 +356,7 @@ class _OpenSummary extends StatelessWidget {
         ),
         ResultSection(
           title: 'Pending',
-          hint: 'Not on this roster. The server checks them when they sync.',
+          hint: "Not on this room's list. We'll check them once they sync.",
           children: tiles(ScanResult.pending),
         ),
         ResultSection(
