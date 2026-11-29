@@ -11,6 +11,7 @@ import '../../../approvals/presentation/controllers/approvals_controller.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../loans/presentation/controllers/loan_detail_provider.dart';
 import '../../../splash/presentation/controllers/app_ready_provider.dart';
+import '../../data/notification_sound.dart';
 import '../../data/push_messaging.dart';
 import '../../domain/push_destination.dart';
 import 'device_token_sync.dart';
@@ -28,7 +29,8 @@ const foregroundPushDuration = Duration(seconds: 10);
 /// Handles Firebase Cloud Messaging while the app runs:
 /// - tapping a notification (app in background or terminated) opens the
 ///   screen for its type, after the splash and sign-in if needed;
-/// - a push that arrives in the foreground shows as a snackbar with "View";
+/// - a push that arrives in the foreground shows as a snackbar with "View",
+///   with the phone's notification sound;
 /// - once signed in, asks for notification permission, registers with FCM
 ///   and sends the push ID to the backend ([DeviceTokenSync]).
 class PushNotifications {
@@ -158,6 +160,8 @@ class PushNotifications {
     // Data-only pushes carry nothing to show.
     if (messenger == null || (title == null && body == null)) return;
 
+    // The OS would have played it had the app been in the background.
+    unawaited(_ref.read(notificationSoundProvider).play());
     final location = locationForPush(message.data);
     messenger
       ..hideCurrentSnackBar()
