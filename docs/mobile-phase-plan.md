@@ -1,6 +1,6 @@
 # TAMS Mobile – Phase Plan
 
-Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NFR-9/14), checked against the `develop` branch as of 2026-11-26.
+Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NFR-9/14), checked against the `develop` branch as of 2026-11-29.
 
 `[x]` done · `[ ]` not done · ⚠️ = partly done, see note on the line
 
@@ -10,14 +10,14 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
 - [x] Dio client for the .NET backend with a base URL override via `--dart-define=API_BASE_URL`
 - [x] Log interceptor that hides tokens and passwords
 - [x] Errors turned into readable messages from RFC 7807 problem details (`Failure`)
-- [x] Login screen using `POST /auth/login-mobile`
+- [x] Login screen using `POST /auth/login`
 - [x] Session saved in secure storage and restored when the app starts
 - [x] Splash screen and router that sends signed-out users to login
 - [x] Sign-out button that clears the saved session
 - [x] Bottom tabs: Approvals, My Loans, Alerts, Audit (each tab keeps its own back stack)
 - [x] Firebase setup for Android (`google-services.json`)
 - [x] Makefile shortcuts and CI pinned to the same Flutter version
-- [x] Renew the access token with the refresh token (`/auth/refresh-token-mobile`) instead of signing out after 15 min (NFR-9)
+- [x] Renew the access token with the refresh token (`POST /auth/refresh`) instead of signing out after 15 min (NFR-9)
 - [ ] Call `POST /auth/logout` on sign-out so the server cancels the refresh token
 - [ ] Remove the unused `cloud_firestore` dependency
 
@@ -66,7 +66,10 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
 - [x] Freeze banner also shown on My Loans (PRD 6.6)
 - [x] Loan History from My Loans: every loan the instructor approved, newest first, filtered by All / Open / Returned / Missing / Cancelled, with paging (FR-2.5)
 - [x] Decided: SignalR live updates (PRD 6.1). The app connects to `/hubs/live` while signed in and reloads Approvals, Alerts and My Loans when an event arrives, and everything after a reconnect. The PRD already says SignalR, so it needs no change.
-- [ ] ⚠️ My Loans still reloads every minute: the hub sends `asset.statusChanged` (In Transit → Verified in Room) to staff only. Ask the backend team to also send it to the approving instructor, then drop the poll.
+- [ ] **Reload My Loans on `loan.created` and `asset.statusChanged`, then drop the 1-minute poll.** No longer blocked: since 2026-11-27 the hub also sends both events to the approving instructor's `user:{id}` group (event coordinator for event loans), so a room check-in (In Transit → Verified in Room) can show without the poll.
+  - [ ] Add both events to `liveEvents` in `live_updates.dart` and reload My Loans (and an open loan detail) when either arrives. `asset.statusChanged` carries only `assetId`, `oldStatus`, `newStatus` and `roomId`, not a loan id, so reload the list rather than patch one loan
+  - [ ] Remove `MyLoansScreen.pollEvery`, or make it much longer as a fallback for a dropped socket
+  - [ ] Fix the comments in `live_updates.dart` and `my_loans_screen.dart` that say these events are staff-only
 
 ## Phase 4 – Offline QR audit (Sprint 4: F7, US-13, US-14)
 
@@ -87,7 +90,7 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
 ## Phase 5 – Roles, platforms and UAT (Sprint 4)
 
 - [x] Read the user's role from the login response or JWT
-- [ ] Show tabs by role: Instructor gets Approvals / My Loans / Alerts, Lab Custodian gets Audit, Technical Personnel gets Audit + Alerts
+- [ ] ⚠️ Show tabs by role: Instructor gets Approvals / My Loans / Alerts, Lab Custodian gets Audit, Technical Personnel gets Audit + Alerts. The Audit tab is already hidden from roles that can't audit (`UserRole.canAudit`), but every role still sees Approvals, My Loans and Alerts
 - [ ] iOS Firebase setup (`GoogleService-Info.plist`, APNs key) and a real bundle ID instead of `com.example.tamsMobile` (NFR-14)
 - [ ] Check it runs on Android 10+ and iOS 15+ (NFR-14)
 - [x] Release build pointing at the deployed backend URL (HTTPS)
