@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -75,17 +74,10 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
         color: BrandColors.primary,
         onRefresh: _controller.refresh,
         child: _FillScrollable(
-          child: EmptyState(
-            icon: Icons.cloud_off_outlined,
+          child: ErrorState(
             title: "Couldn't load alerts",
-            message: error is Failure
-                ? error.message
-                : 'Something went wrong. Please try again.',
-            action: FilledButton(
-              onPressed: _controller.refresh,
-              style: BrandButtons.primary(),
-              child: const Text('Try again'),
-            ),
+            error: error,
+            onRetry: _controller.refresh,
           ),
         ),
       ),
@@ -103,6 +95,17 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
       itemCount: alerts.length + (feed.hasMore ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, i) {
+        if (i == alerts.length && feed.moreFailed) {
+          return Center(
+            child: TextButton.icon(
+              key: const ValueKey('alerts-load-more-retry'),
+              onPressed: _controller.loadMore,
+              style: BrandButtons.inline(BrandColors.primary),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text("Couldn't load more. Try again"),
+            ),
+          );
+        }
         if (i == alerts.length) {
           // Scrolled to the end: fetch the next page.
           WidgetsBinding.instance.addPostFrameCallback(
