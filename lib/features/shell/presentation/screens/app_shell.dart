@@ -57,9 +57,18 @@ const auditTab = ShellTab(
   Icons.qr_code_scanner,
 );
 
+// Branch indexes in [shellTabs].
+const _approvals = 0, _loans = 1, _alerts = 2, _audit = 3;
+
+/// The branches [role] sees, in bottom-bar order, its home tab first (see
+/// `homeFor`): Instructor gets Approvals, My Loans and Alerts; Lab Custodian
+/// and Technical Personnel get Audit and Alerts; Administrator gets all
+/// four. Every role has Alerts, even one the app doesn't know.
 List<int> visibleTabs(UserRole role) => [
-  for (var i = 0; i < shellTabs.length; i++)
-    if (shellTabs[i] != auditTab || role.canAudit) i,
+  if (role.canApprove) ...[_approvals, _loans],
+  if (role.canAudit && !role.canApprove) _audit,
+  _alerts,
+  if (role.canAudit && role.canApprove) _audit,
 ];
 
 /// Signed-in frame: header, the current tab, and the bottom navigation bar.
@@ -150,21 +159,24 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selected < 0 ? 0 : selected,
-          onDestinationSelected: (i) => navigationShell.goBranch(
-            visible[i],
-            initialLocation: visible[i] == index,
-          ),
-          destinations: [
-            for (final tab in [for (final i in visible) shellTabs[i]])
-              NavigationDestination(
-                icon: _badged(tab, tab.icon, unread),
-                selectedIcon: _badged(tab, tab.selectedIcon, unread),
-                label: tab.label,
+        // The bar needs two tabs; a role with one has nowhere to switch.
+        bottomNavigationBar: visible.length < 2
+            ? null
+            : NavigationBar(
+                selectedIndex: selected < 0 ? 0 : selected,
+                onDestinationSelected: (i) => navigationShell.goBranch(
+                  visible[i],
+                  initialLocation: visible[i] == index,
+                ),
+                destinations: [
+                  for (final tab in [for (final i in visible) shellTabs[i]])
+                    NavigationDestination(
+                      icon: _badged(tab, tab.icon, unread),
+                      selectedIcon: _badged(tab, tab.selectedIcon, unread),
+                      label: tab.label,
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
     );
   }

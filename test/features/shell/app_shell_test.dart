@@ -27,7 +27,8 @@ import '../../helpers/fake_loans_repository.dart';
 
 /// Signed in as a known user; records sign-outs instead of touching storage.
 class _FakeAuth extends AuthController {
-  _FakeAuth([this.role = UserRole.techStaff]);
+  /// Admin by default: the only role with all four tabs.
+  _FakeAuth([this.role = UserRole.admin]);
 
   final UserRole role;
   int logouts = 0;
@@ -58,9 +59,10 @@ Future<GoRouter> _pumpShell(
   _FakeAuth? auth,
   AuditDatabase? database,
   FakeAuditRepository? server,
+  String initialLocation = homeLocation,
 }) async {
   final router = GoRouter(
-    initialLocation: homeLocation,
+    initialLocation: initialLocation,
     routes: [shellRoute()],
   );
   addTearDown(router.dispose);
@@ -91,6 +93,14 @@ Future<GoRouter> _pumpShell(
   return router;
 }
 
+/// The bottom bar's tab labels, left to right.
+List<String> _barLabels(WidgetTester tester) => [
+  for (final d in tester.widgetList<NavigationDestination>(
+    find.byType(NavigationDestination),
+  ))
+    d.label,
+];
+
 void main() {
   testWidgets('History on My Loans opens Loan History, not a loan', (
     tester,
@@ -115,17 +125,44 @@ void main() {
     expect(find.byTooltip('Sign out'), findsOneWidget);
   });
 
-  testWidgets('instructors do not see the Audit tab', (tester) async {
-    await _pumpShell(tester, auth: _FakeAuth(UserRole.instructor));
+  group('tabs by role', () {
+    for (final (role, tabs) in [
+      (UserRole.admin, ['Approvals', 'My Loans', 'Alerts', 'Audit']),
+      (UserRole.instructor, ['Approvals', 'My Loans', 'Alerts']),
+      (UserRole.custodian, ['Audit', 'Alerts']),
+      (UserRole.techStaff, ['Audit', 'Alerts']),
+    ]) {
+      testWidgets('${role.label} sees ${tabs.join(', ')}', (tester) async {
+        await _pumpShell(
+          tester,
+          auth: _FakeAuth(role),
+          initialLocation: homeFor(role),
+        );
 
-    expect(find.byType(NavigationDestination), findsNWidgets(3));
-    expect(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Audit'),
-      ),
-      findsNothing,
-    );
+        expect(_barLabels(tester), tabs);
+        expect(
+          find.descendant(
+            of: find.byType(ShellHeader),
+            matching: find.text(tabs.first),
+          ),
+          findsOneWidget,
+          reason: 'opens on the home tab',
+        );
+      });
+    }
+
+    testWidgets('an unknown role gets Alerts alone, with no bottom bar', (
+      tester,
+    ) async {
+      await _pumpShell(
+        tester,
+        auth: _FakeAuth(UserRole.unknown),
+        initialLocation: homeFor(UserRole.unknown),
+      );
+
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.text("You're all caught up"), findsOneWidget);
+    });
   });
 
   testWidgets('the Alerts tab shows the unread count', (tester) async {
