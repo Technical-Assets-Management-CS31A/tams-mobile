@@ -59,13 +59,34 @@ class ApprovalsController extends AsyncNotifier<PendingApprovals> {
     state = result;
   }
 
+  /// The changes made on screen during each fetch still in flight.
+  final _changesDuringLoad = <List<_Change>>{};
+
   /// Fetches the list, keeping the expired requests on screen.
+  ///
+  /// The server may have answered before it saw a decision made meanwhile,
+  /// so the changes made on screen during the fetch (decided, dismissed,
+  /// marked expired) are done again on what it returns.
   Future<PendingApprovals> _load(ApprovalsRepository repo) async {
-    // Read before the await: ref can't be used once the provider is disposed.
-    final shown = state.value;
     final clock = ref.read(clockProvider);
-    final fresh = await repo.pending();
-    return shown == null ? fresh : fresh.keepingExpired(shown, clock());
+    final changes = <_Change>[];
+    _changesDuringLoad.add(changes);
+    final PendingApprovals fresh;
+    try {
+      fresh = await repo.pending();
+    } finally {
+      _changesDuringLoad.remove(changes);
+    }
+    // Disposed meanwhile: nobody sees this result, and ref can't be used.
+    if (!ref.mounted) return fresh;
+    // The list as it is now, not as it was before the fetch, so a card
+    // dismissed meanwhile stays gone.
+    final shown = state.value;
+    var list = shown == null ? fresh : fresh.keepingExpired(shown, clock());
+    for (final change in changes) {
+      list = change(list);
+    }
+    return list;
   }
 
   /// Approves [id] for the chosen room and class length. Throws a
@@ -96,11 +117,16 @@ class ApprovalsController extends AsyncNotifier<PendingApprovals> {
     _update((list) => list.without(id));
   }
 
-  void _update(PendingApprovals Function(PendingApprovals) change) {
+  void _update(_Change change) {
+    for (final changes in _changesDuringLoad) {
+      changes.add(change);
+    }
     final current = state.value;
     if (current != null) state = AsyncData(change(current));
   }
 }
+
+typedef _Change = PendingApprovals Function(PendingApprovals);
 
 final approvalsControllerProvider =
     AsyncNotifierProvider<ApprovalsController, PendingApprovals>(
