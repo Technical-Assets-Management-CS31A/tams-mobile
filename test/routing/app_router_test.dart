@@ -112,6 +112,57 @@ void main() {
       }
     });
 
+    test('signed in: leaving /splash or /login opens the pending screen', () {
+      for (final location in ['/', '/splash', '/login']) {
+        expect(
+          authRedirect(
+            ready: true,
+            loggedIn: true,
+            location: location,
+            role: UserRole.instructor,
+            pending: '/alerts/loans/loan-7',
+          ),
+          '/alerts/loans/loan-7',
+          reason: location,
+        );
+      }
+    });
+
+    test("a pending screen the role can't open goes home instead", () {
+      expect(
+        authRedirect(
+          ready: true,
+          loggedIn: true,
+          location: '/splash',
+          role: UserRole.custodian,
+          pending: '/approvals',
+        ),
+        '/audit',
+      );
+    });
+
+    test('a pending screen waits for the splash and for sign-in', () {
+      expect(
+        authRedirect(
+          ready: false,
+          loggedIn: true,
+          location: '/splash',
+          role: UserRole.instructor,
+          pending: '/alerts',
+        ),
+        isNull,
+      );
+      expect(
+        authRedirect(
+          ready: true,
+          loggedIn: false,
+          location: '/login',
+          pending: '/alerts',
+        ),
+        isNull,
+      );
+    });
+
     test('every role can open its profile', () {
       for (final role in UserRole.values) {
         expect(
