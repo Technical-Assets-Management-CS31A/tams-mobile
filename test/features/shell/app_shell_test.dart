@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +32,9 @@ class _FakeAuth extends AuthController {
   final UserRole role;
   int logouts = 0;
 
+  /// When set, [logout] stays in flight until it completes.
+  Completer<void>? hold;
+
   @override
   Future<User?> build() async => User(
     email: 'teacher@school.edu',
@@ -39,7 +44,10 @@ class _FakeAuth extends AuthController {
   );
 
   @override
-  Future<void> logout() async => logouts++;
+  Future<void> logout() async {
+    logouts++;
+    await hold?.future;
+  }
 }
 
 Future<GoRouter> _pumpShell(
@@ -335,6 +343,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(auth.logouts, 1);
+    });
+
+    testWidgets('shows progress and ignores taps while signing out', (
+      tester,
+    ) async {
+      final auth = await openSheet(tester);
+      auth.hold = Completer<void>();
+      await tester.tap(find.byKey(const Key('sign-out-confirm')));
+      // The spinner never settles; give the sheet time to close.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(const Key('signing-out')), findsOneWidget);
+      await tester.tap(find.byTooltip('Sign out'), warnIfMissed: false);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Sign out?'), findsNothing);
+      expect(auth.logouts, 1);
+
+      auth.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('signing-out')), findsNothing);
     });
   });
 }

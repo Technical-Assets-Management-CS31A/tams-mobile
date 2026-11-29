@@ -75,6 +75,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   late final AppLifecycleListener _lifecycle;
+  bool _signingOut = false;
 
   @override
   void initState() {
@@ -137,6 +138,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ? '${unread > 99 ? '99+' : unread} unread'
                   : null,
               onSignOut: _confirmSignOut,
+              signingOut: _signingOut,
             ),
             Expanded(
               // The header already sits below the status bar.
@@ -177,8 +179,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       unsyncedScans: unsynced,
     );
     if (!confirmed || !mounted) return;
-    // Router redirect sends us back to /login once state is null.
-    await ref.read(authControllerProvider.notifier).logout();
+    // Telling the backend first can take a few seconds on a slow network.
+    setState(() => _signingOut = true);
+    try {
+      // Router redirect sends us back to /login once state is null.
+      await ref.read(authControllerProvider.notifier).logout();
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
   }
 
   Future<int> _unsyncedScans() async {

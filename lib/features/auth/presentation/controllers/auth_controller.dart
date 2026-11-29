@@ -115,8 +115,14 @@ class AuthController extends AsyncNotifier<User?> {
 
   /// Signs out; clearing storage can't keep the user signed in. First tells
   /// the backend to stop pushing to this phone, which needs the session, so
-  /// it can take up to [DeviceTokenSync.unregisterTimeout].
-  Future<void> logout() async {
+  /// it can take up to [DeviceTokenSync.unregisterTimeout]. A second call
+  /// meanwhile waits for the first instead of signing out again.
+  Future<void> logout() =>
+      _loggingOut ??= _logout().whenComplete(() => _loggingOut = null);
+
+  Future<void>? _loggingOut;
+
+  Future<void> _logout() async {
     final pushes = ref.read(deviceTokenSyncProvider);
     await pushes.unregister();
     state = const AsyncData(null);
