@@ -19,15 +19,12 @@ import '../widgets/loan_card.dart';
 /// countdown to when it is due back, grace included. Overdue and other
 /// urgent loans come first, then the soonest due. The freeze banner shows
 /// here too while my approvals are frozen, and History lists past loans.
+///
+/// Not polled: live events (a new loan, a check-in at the room, a warning),
+/// loan pushes and resuming the app reload it, and so does reconnecting to
+/// the hub, in case events were missed (`LiveUpdates`).
 class MyLoansScreen extends ConsumerStatefulWidget {
   const MyLoansScreen({super.key});
-
-  /// How often the list is fetched again while it is on screen, so
-  /// check-ins at the room show up without pulling to refresh. The live
-  /// hub doesn't send those to instructors (only `asset.statusChanged` to
-  /// staff), so this stays. Live events, pushes and resuming the app
-  /// reload it sooner.
-  static const pollEvery = Duration(minutes: 1);
 
   @override
   ConsumerState<MyLoansScreen> createState() => _MyLoansScreenState();
@@ -36,20 +33,10 @@ class MyLoansScreen extends ConsumerStatefulWidget {
 class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
   /// Ticks the countdowns every second, only while there is one to show.
   Timer? _ticker;
-  Timer? _poll;
-
-  @override
-  void initState() {
-    super.initState();
-    _poll = Timer.periodic(MyLoansScreen.pollEvery, (_) {
-      if (mounted) ref.invalidate(myLoansProvider);
-    });
-  }
 
   @override
   void dispose() {
     _ticker?.cancel();
-    _poll?.cancel();
     super.dispose();
   }
 
