@@ -506,8 +506,8 @@ class _ItemCard extends StatelessWidget {
   }
 }
 
-/// One fact: an icon tile, the label with an optional note under it, and
-/// the value on the right. Red when [warn].
+/// One fact: an icon tile beside a column of the muted label, the bold
+/// value under it, and an optional note under that. Red when [warn].
 class _Fact extends StatelessWidget {
   const _Fact({
     required this.icon,
