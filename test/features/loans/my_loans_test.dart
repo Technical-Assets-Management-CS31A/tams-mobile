@@ -262,7 +262,7 @@ void main() {
       expect(find.text('Overdue'), findsOneWidget);
     });
 
-    testWidgets('frozen: the banner shows without listing the loans', (
+    testWidgets('frozen: the banner names only loans not listed below', (
       tester,
     ) async {
       final approvals = FakeApprovalsRepository()
@@ -270,16 +270,33 @@ void main() {
           items: [],
           frozen: true,
           freezes: [
+            // Still open, so its card is in the list.
             ApprovalFreeze(
               id: 'f1',
               reason: FreezeReason.overdue,
+              loanId: 'a',
               assetName: 'Epson Projector',
-              assetCode: 'PRJ-0012',
+              assetCode: 'PRJ-a',
               studentName: 'Maria Santos',
+            ),
+            // Returned late, so only the banner names it.
+            ApprovalFreeze(
+              id: 'f2',
+              reason: FreezeReason.lateArrivalLimit,
+              loanId: 'returned',
+              assetName: 'HDMI Cable',
+              assetCode: 'CBL-0230',
+              studentName: 'Juan Cruz',
             ),
           ],
         );
-      await pump(tester, FakeLoansRepository(), approvals: approvals);
+      await pump(
+        tester,
+        FakeLoansRepository([
+          openLoan('a', dueAt: now.subtract(const Duration(minutes: 5))),
+        ]),
+        approvals: approvals,
+      );
 
       expect(find.text('Approvals frozen'), findsOneWidget);
       expect(
@@ -288,8 +305,16 @@ void main() {
         ),
         findsOneWidget,
       );
-      // The loans are listed under the banner, not in it.
-      expect(find.text('PRJ-0012 · Borrowed by Maria Santos'), findsNothing);
+      final banner = find.byKey(const Key('freeze-banner'));
+      expect(
+        find.descendant(of: banner, matching: find.text('Epson Projector')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: banner, matching: find.text('HDMI Cable')),
+        findsOneWidget,
+      );
+      expect(find.text('CBL-0230 · Borrowed by Juan Cruz'), findsOneWidget);
       // Declining is only offered on Pending Approvals.
       expect(find.textContaining('You can still decline'), findsNothing);
     });
