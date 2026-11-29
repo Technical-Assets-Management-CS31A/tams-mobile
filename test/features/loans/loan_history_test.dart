@@ -132,6 +132,23 @@ void main() {
       expect(find.text('Laptop'), findsNothing);
     });
 
+    testWidgets('a filter takes taps just outside its pill', (tester) async {
+      final repo = await pump(
+        tester,
+        FakeLoansRepository()..history = [open, returned, missing],
+      );
+      final filter = find.byKey(const ValueKey('history-filter-returned'));
+      final pill = find.descendant(of: filter, matching: find.byType(InkWell));
+      expect(tester.getSize(filter).height, kMinInteractiveDimension);
+      expect(tester.getSize(pill).height, 36);
+
+      // Just above the pill's top edge, inside the 48px target.
+      await tester.tapAt(tester.getRect(pill).topCenter - const Offset(0, 4));
+      await tester.pumpAndSettle();
+
+      expect(repo.historyCalls.last, (LoanHistoryFilter.returned, 1));
+    });
+
     testWidgets('an empty filter says so', (tester) async {
       await pump(tester, FakeLoansRepository()..history = [open]);
       await tester.tap(find.byKey(const ValueKey('history-filter-cancelled')));

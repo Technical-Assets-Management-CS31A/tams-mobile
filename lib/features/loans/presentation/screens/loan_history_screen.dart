@@ -32,7 +32,8 @@ class LoanHistoryScreen extends ConsumerWidget {
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+            // The pills' tap padding makes up the rest of the gap.
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
               children: [
                 for (final (i, f) in LoanHistoryFilter.values.indexed) ...[
@@ -150,28 +151,40 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const pillHeight = 36.0;
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? BrandColors.primary : BrandColors.field,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: ConstrainedBox(
-            // Still a full-size tap target.
-            constraints: const BoxConstraints(minHeight: 36),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  label,
-                  style: brandText(
-                    13,
-                    weight: FontWeight.w600,
-                    color: selected ? Colors.white : BrandColors.muted,
+      // The pill looks 36px tall, but the strip above and below it takes
+      // taps too, so the tap target is the full 48px.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: (kMinInteractiveDimension - pillHeight) / 2,
+          ),
+          child: Material(
+            color: selected ? BrandColors.primary : BrandColors.field,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(999),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: pillHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      label,
+                      style: brandText(
+                        13,
+                        weight: FontWeight.w600,
+                        color: selected ? Colors.white : BrandColors.muted,
+                      ),
+                    ),
                   ),
                 ),
               ),
