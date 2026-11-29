@@ -27,10 +27,12 @@ Future<bool> showConfirmSheet(
     false;
 
 /// A white bottom sheet with rounded top corners and a drag handle, sized
-/// to its content (it scrolls on short screens).
+/// to its content (it scrolls on short screens). It opens over the whole
+/// shell, so the bottom nav bar can't switch tabs under it.
 Future<T?> showBrandSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       useSafeArea: true,
       backgroundColor: Colors.white,

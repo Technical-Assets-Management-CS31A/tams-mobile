@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
+import 'package:tams_mobile/core/widgets/confirm_sheet.dart';
 import 'package:tams_mobile/features/audit/data/datasources/audit_local_datasource.dart';
 import 'package:tams_mobile/features/audit/data/local/audit_database.dart';
 import 'package:tams_mobile/features/alerts/presentation/controllers/alerts_controller.dart';
@@ -127,6 +128,30 @@ void main() {
 
     expect(find.byType(LoanHistoryScreen), findsOneWidget);
     expect(find.byType(LoanDetailScreen), findsNothing);
+  });
+
+  testWidgets('a confirm sheet covers the nav bar, so a tap there stays on '
+      'the tab', (tester) async {
+    final router = await _pumpShell(tester);
+    unawaited(
+      showConfirmSheet(
+        tester.element(find.text('No pending approvals')),
+        title: 'Decline request?',
+        message: 'The student is told.',
+        confirmLabel: 'Decline',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Decline request?'), findsOneWidget);
+
+    await tester.tapAt(
+      tester.getCenter(find.byType(NavigationDestination).last),
+    );
+    await tester.pumpAndSettle();
+
+    // The sheet is over the bar, so the tap lands on the sheet.
+    expect(find.text('Decline request?'), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, '/approvals');
   });
 
   testWidgets('opens on Approvals with its empty state', (tester) async {
