@@ -184,6 +184,8 @@ class _AuditSummaryScreenState extends ConsumerState<AuditSummaryScreen> {
     final missing = session.missing.length;
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
+      // Over the whole shell, so the bottom nav bar can't switch tabs under it.
+      useRootNavigator: true,
       showDragHandle: true,
       useSafeArea: true,
       backgroundColor: Colors.white,

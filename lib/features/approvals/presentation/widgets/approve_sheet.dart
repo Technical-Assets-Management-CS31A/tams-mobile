@@ -16,6 +16,8 @@ Future<ApprovalDecision?> showApproveSheet(
   Map<String, String>? photoHeaders,
 }) => showModalBottomSheet<ApprovalDecision>(
   context: context,
+  // Over the whole shell, so the bottom nav bar can't switch tabs under it.
+  useRootNavigator: true,
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,
