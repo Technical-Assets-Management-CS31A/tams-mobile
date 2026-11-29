@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tams_mobile/core/errors/failures.dart';
+import 'package:tams_mobile/core/widgets/skeleton.dart';
 import 'package:tams_mobile/features/loans/data/models/loan_detail_model.dart';
 import 'package:tams_mobile/features/loans/data/repositories/loans_repository_impl.dart';
 import 'package:tams_mobile/features/loans/domain/entities/loan_detail.dart';
@@ -64,6 +67,9 @@ class _FakeLoans implements LoansRepository {
   LoanDetail? result;
   Object? error;
 
+  /// When set, [detail] waits for it before answering.
+  Completer<void>? gate;
+
   @override
   Future<LoansPage> myOpenLoans() async => LoansPage.empty;
 
@@ -75,6 +81,7 @@ class _FakeLoans implements LoansRepository {
 
   @override
   Future<LoanDetail> detail(String id) async {
+    await gate?.future;
     if (error case final e?) throw e;
     return result!;
   }
@@ -184,6 +191,24 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('Epson Projector'), findsOneWidget);
+  });
+
+  testWidgets('a retry swaps the error for the skeleton while it loads', (
+    tester,
+  ) async {
+    final repo = _FakeLoans(null)..error = const Failure('Offline.');
+    await _pump(tester, repo);
+    expect(find.text("Couldn't load this loan"), findsOneWidget);
+
+    repo.gate = Completer<void>();
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(find.text("Couldn't load this loan"), findsNothing);
+    expect(find.byType(Skeleton), findsOneWidget);
+
+    repo.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't load this loan"), findsOneWidget);
   });
 
   test('humanize turns codes into words', () {

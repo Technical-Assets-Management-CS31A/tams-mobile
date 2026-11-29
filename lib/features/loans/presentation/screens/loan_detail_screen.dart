@@ -37,7 +37,8 @@ class LoanDetailScreen extends ConsumerWidget {
           onRefresh: reload,
           child: _Body(loan: value, now: ref.watch(clockProvider)()),
         ),
-        AsyncValue(:final error?) => ErrorState(
+        // A retry keeps the old error while it reloads: show the skeleton.
+        AsyncValue(:final error?, isLoading: false) => ErrorState(
           title: "Couldn't load this loan",
           error: error,
           onRetry: () => ref.invalidate(loanDetailProvider(loanId)),

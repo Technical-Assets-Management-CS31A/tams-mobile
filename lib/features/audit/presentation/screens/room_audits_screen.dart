@@ -74,7 +74,8 @@ class RoomAuditsScreen extends ConsumerWidget {
                     onSignedOff: () => ref.invalidate(roomAuditsProvider),
                   ),
                 ),
-                AsyncValue(:final error?) => ListView(
+                // A retry keeps the old error while it reloads: show the skeleton.
+                AsyncValue(:final error?, isLoading: false) => ListView(
                   children: [
                     const SizedBox(height: 80),
                     ErrorState(
