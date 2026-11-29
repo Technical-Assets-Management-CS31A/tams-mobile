@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +12,9 @@ import '../features/audit/presentation/screens/room_audits_screen.dart';
 import '../features/audit/presentation/screens/scanner_screen.dart';
 import '../features/auth/domain/entities/user_role.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
+import '../core/theme/brand.dart';
+import '../core/widgets/brand_app_bar.dart';
+import '../core/widgets/empty_state.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/loans/presentation/screens/loan_detail_screen.dart';
 import '../features/loans/presentation/screens/loan_history_screen.dart';
@@ -99,6 +102,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: refresh,
+    // go_router's own error page shows the raw exception.
+    errorBuilder: (_, _) => const NotFoundScreen(),
     redirect: (context, state) {
       final user = ref.read(authControllerProvider).value;
       final ready = ref.read(appReadyProvider).hasValue;
@@ -223,3 +228,27 @@ StatefulShellBranch _tab(
     ),
   ],
 );
+
+/// Shown for a link to a screen that doesn't exist, such as an old
+/// notification's, instead of go_router's technical error page.
+class NotFoundScreen extends StatelessWidget {
+  const NotFoundScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => BrandPage(
+    title: 'Page not found',
+    body: EmptyState(
+      icon: Icons.explore_off_outlined,
+      tone: EmptyStateTone.problem,
+      title: "This page isn't available",
+      message: 'The link may be out of date. Head back to TAMS to carry on.',
+      action: FilledButton(
+        key: const Key('not-found-home'),
+        // "/" redirects to the role's first tab, or to sign-in.
+        onPressed: () => GoRouter.of(context).go('/'),
+        style: BrandButtons.primary(),
+        child: const Text('Go to home'),
+      ),
+    ),
+  );
+}
