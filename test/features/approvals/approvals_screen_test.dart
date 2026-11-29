@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +20,7 @@ Future<FakeApprovalsRepository> _pump(
   List<PendingApproval>? requests,
   FakeApprovalsRepository? repo,
   FakeClock? clock,
+  Widget Function(Widget screen)? wrap,
 }) async {
   final fake =
       repo ??
@@ -40,7 +43,11 @@ Future<FakeApprovalsRepository> _pump(
         authTokenProvider.overrideWith(SignedInToken.new),
         clockProvider.overrideWithValue((clock ?? FakeClock()).call),
       ],
-      child: const MaterialApp(home: Scaffold(body: ApprovalsScreen())),
+      child: MaterialApp(
+        home: Scaffold(
+          body: (wrap ?? (screen) => screen)(const ApprovalsScreen()),
+        ),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -585,5 +592,102 @@ void main() {
 
     expect(repo.pendingCalls, 2);
     expect(find.text('Maria Santos'), findsOneWidget);
+  });
+
+  group('reloads every few seconds in case a push is missed', () {
+    const every = ApprovalsScreen.pollEvery;
+
+    testWidgets('picks up a request whose push never came', (tester) async {
+      final repo = await _pump(tester, requests: []);
+      repo.result = PendingApprovals(items: [approval('a')]);
+
+      await tester.pump(every);
+      await tester.pump();
+
+      expect(repo.pendingCalls, 2);
+      expect(find.text('Maria Santos'), findsOneWidget);
+
+      await tester.pump(every);
+      expect(repo.pendingCalls, 3);
+    });
+
+    testWidgets('not while another tab is showing', (tester) async {
+      final visible = ValueNotifier(false);
+      addTearDown(visible.dispose);
+      final repo = await _pump(
+        tester,
+        // What the tab shell does to the tabs it isn't showing.
+        wrap: (screen) => ValueListenableBuilder(
+          valueListenable: visible,
+          builder: (_, on, _) => TickerMode(enabled: on, child: screen),
+        ),
+      );
+
+      await tester.pump(every * 3);
+      expect(repo.pendingCalls, 1);
+
+      visible.value = true;
+      await tester.pump();
+      await tester.pump(every);
+      expect(repo.pendingCalls, 2);
+    });
+
+    testWidgets('not while the app is in the background', (tester) async {
+      final repo = await _pump(tester);
+      final binding = tester.binding;
+
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(every * 3);
+      expect(repo.pendingCalls, 1);
+
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(every);
+      expect(repo.pendingCalls, 2);
+    });
+
+    testWidgets('not while a decision is on its way, so the request it '
+        'decided does not come back', (tester) async {
+      final server = Completer<void>();
+      final repo = FakeApprovalsRepository([approval('a')])
+        ..decisionGate = server.future;
+      await _pump(tester, repo: repo);
+
+      await tester.tap(_declineOn('Maria Santos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('decline-confirm')));
+      await tester.pump();
+      await tester.pump(every * 2);
+      expect(repo.pendingCalls, 1);
+
+      server.complete();
+      repo.result = PendingApprovals.empty;
+      await tester.pumpAndSettle();
+      expect(find.text('Maria Santos'), findsNothing);
+
+      await tester.pump(every);
+      expect(repo.pendingCalls, 2);
+    });
+
+    testWidgets('a failed reload keeps the list on screen', (tester) async {
+      final repo = await _pump(tester);
+      repo.pendingError = const Failure("Can't reach the server.");
+
+      await tester.pump(every);
+      await tester.pump();
+
+      expect(repo.pendingCalls, 2);
+      expect(find.text('Maria Santos'), findsOneWidget);
+
+      // And it keeps trying.
+      repo.pendingError = null;
+      repo.result = PendingApprovals.empty;
+      await tester.pump(every);
+      await tester.pump();
+      expect(find.text('No pending approvals'), findsOneWidget);
+    });
   });
 }

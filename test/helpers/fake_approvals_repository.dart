@@ -60,6 +60,9 @@ class FakeApprovalsRepository implements ApprovalsRepository {
   /// [pending] waits for this when set, e.g. to sign out mid-load.
   Future<void>? pendingGate;
 
+  /// [approve] / [decline] wait for this when set, to keep one in flight.
+  Future<void>? decisionGate;
+
   int pendingCalls = 0;
   final approved = <(String, ApprovalDecision)>[];
   final declined = <String>[];
@@ -75,6 +78,7 @@ class FakeApprovalsRepository implements ApprovalsRepository {
   @override
   Future<void> approve(String id, ApprovalDecision decision) async {
     whileDeciding?.call();
+    if (decisionGate case final gate?) await gate;
     if (decisionError case final e?) throw e;
     approved.add((id, decision));
   }
@@ -82,6 +86,7 @@ class FakeApprovalsRepository implements ApprovalsRepository {
   @override
   Future<void> decline(String id) async {
     whileDeciding?.call();
+    if (decisionGate case final gate?) await gate;
     if (decisionError case final e?) throw e;
     declined.add(id);
   }
