@@ -94,12 +94,15 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    // The employee number only the server knows is a placeholder row.
+    expect(find.byKey(const Key('profile-loading')), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('Maria Saved'), findsOneWidget);
     expect(find.text('Instructor'), findsNWidgets(2));
 
     profile.hold!.complete();
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-loading')), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('Maria Santos'), findsOneWidget);
   });

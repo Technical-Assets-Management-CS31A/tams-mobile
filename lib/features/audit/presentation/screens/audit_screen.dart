@@ -10,6 +10,7 @@ import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/confirm_sheet.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../../routing/locations.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/entities/audit_room.dart';
@@ -18,6 +19,7 @@ import '../controllers/audit_rooms_controller.dart';
 import '../controllers/audit_sync_controller.dart';
 import '../widgets/audit_status_bar.dart';
 import '../widgets/room_card.dart';
+import '../widgets/room_card_skeleton.dart';
 
 class AuditScreen extends ConsumerStatefulWidget {
   const AuditScreen({super.key});
@@ -122,8 +124,11 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   ),
                 ),
               ),
-              _ => const Center(
-                child: CircularProgressIndicator(color: BrandColors.primary),
+              _ => const SkeletonList(
+                item: RoomCardSkeleton(),
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+                spacing: 12,
+                count: 5,
               ),
             },
           ),
@@ -165,12 +170,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _rooms.loadMore(),
           );
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: CircularProgressIndicator(color: BrandColors.primary),
-            ),
-          );
+          return const Skeleton(child: RoomCardSkeleton());
         }
         final room = rooms[i];
         final audit = overview.audits[room.id];

@@ -7,6 +7,7 @@ import '../../../../core/network/connectivity.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../../routing/locations.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/entities/audit_scan.dart';
@@ -73,8 +74,14 @@ class ScannerScreen extends ConsumerWidget {
           retryLabel: 'Go back',
           onRetry: () => Navigator.of(context).maybePop(),
         ),
-        _ => const Center(
-          child: CircularProgressIndicator(color: BrandColors.primary),
+        _ => const ColoredBox(
+          color: Colors.black,
+          child: Column(
+            children: [
+              Spacer(),
+              Skeleton(child: _ScanPanelSkeleton()),
+            ],
+          ),
         ),
       },
     );
@@ -272,6 +279,56 @@ class _ScanPanel extends ConsumerWidget {
                 icon: const Icon(Icons.fact_check_outlined, size: 20),
                 label: const Text('Review and submit'),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [_ScanPanel] while the audit opens: the feedback banner, the found
+/// count and bar, the counts, the sync row and Review and submit.
+class _ScanPanelSkeleton extends StatelessWidget {
+  const _ScanPanelSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Bone(height: 68, radius: 14),
+              const SizedBox(height: 18),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: BoneText(
+                      brandText(18, weight: FontWeight.w700),
+                      widthFactor: 0.45,
+                    ),
+                  ),
+                  BoneText(brandText(14, weight: FontWeight.w600), width: 36),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Bone(height: 8, radius: 999),
+              const SizedBox(height: 10),
+              BoneText(brandText(13), widthFactor: 0.55),
+              const SizedBox(height: 14),
+              const Bone(height: 44, radius: 12),
+              const SizedBox(height: 12),
+              const BoneButton(height: 54, radius: 14),
             ],
           ),
         ),

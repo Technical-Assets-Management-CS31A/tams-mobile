@@ -7,10 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../../routing/locations.dart';
 import '../../domain/entities/alert.dart';
 import '../controllers/alerts_controller.dart';
 import '../widgets/alert_tile.dart';
+import '../widgets/alert_tile_skeleton.dart';
 
 /// Alerts (PRD 6.6): late arrival warnings, transit anomalies and overdue
 /// notices about loans I approved, newest first (FR-2.6, US-05, US-07).
@@ -81,8 +83,10 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
           ),
         ),
       ),
-      _ => const Center(
-        child: CircularProgressIndicator(color: BrandColors.primary),
+      _ => const SkeletonList(
+        item: AlertTileSkeleton(),
+        padding: EdgeInsets.all(16),
+        spacing: 10,
       ),
     };
   }
@@ -111,12 +115,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _controller.loadMore(),
           );
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: CircularProgressIndicator(color: BrandColors.primary),
-            ),
-          );
+          return const Skeleton(child: AlertTileSkeleton());
         }
         final alert = alerts[i];
         return AlertTile(

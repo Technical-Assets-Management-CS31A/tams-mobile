@@ -6,6 +6,7 @@ import '../../../../core/network/connectivity.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/entities/audit_scan.dart';
 import '../../domain/entities/roster.dart';
@@ -49,9 +50,7 @@ class _AuditSummaryScreenState extends ConsumerState<AuditSummaryScreen> {
           retryLabel: 'Go back',
           onRetry: () => Navigator.of(context).maybePop(),
         ),
-        _ => const Center(
-          child: CircularProgressIndicator(color: BrandColors.primary),
-        ),
+        _ => const Skeleton(child: _OpenSummarySkeleton()),
       },
     );
   }
@@ -469,6 +468,129 @@ class _StoredCompleted extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// [_OpenSummary] and the submit bar while the audit opens: the progress
+/// card, two result sections and Submit audit.
+class _OpenSummarySkeleton extends StatelessWidget {
+  const _OpenSummarySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: BrandCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: BoneText(
+                              brandText(22, weight: FontWeight.w700),
+                              widthFactor: 0.55,
+                            ),
+                          ),
+                          BoneText(
+                            brandText(14, weight: FontWeight.w600),
+                            width: 36,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Bone(height: 8, radius: 999),
+                    ],
+                  ),
+                ),
+              ),
+              const _SectionSkeleton(tiles: 3),
+              const _SectionSkeleton(tiles: 2),
+            ],
+          ),
+        ),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: BrandColors.line)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: const BoneButton(height: 54, radius: 14),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A [ResultSection] with a hint and [tiles] rows, still loading.
+class _SectionSkeleton extends StatelessWidget {
+  const _SectionSkeleton({required this.tiles});
+
+  final int tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BoneText(brandText(15, weight: FontWeight.w600), widthFactor: 0.3),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: BoneText(brandText(13), widthFactor: 0.6),
+          ),
+          const SizedBox(height: 10),
+          BrandCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < tiles; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 14,
+                      color: BrandColors.line,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BoneText(
+                          brandText(14, weight: FontWeight.w500),
+                          widthFactor: 0.6,
+                        ),
+                        const SizedBox(height: 2),
+                        BoneText(brandText(12.5), widthFactor: 0.35),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

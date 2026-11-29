@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tams_mobile/core/widgets/skeleton.dart';
 import 'package:tams_mobile/features/audit/data/datasources/audit_local_datasource.dart';
 import 'package:tams_mobile/features/audit/data/local/audit_database.dart';
 import 'package:tams_mobile/features/audit/domain/entities/audit_room.dart';
@@ -244,7 +245,7 @@ void main() {
           )
           .first,
     );
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(Skeleton), findsNothing);
     final calls = server.roomsCalls.length;
     await tester.pump(const Duration(seconds: 1));
     // Nothing retries on its own while the row shows.
@@ -276,7 +277,7 @@ void main() {
 
     await pumpRooms(tester, settle: false);
     await tester.pump(const Duration(seconds: 19));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const Key('skeleton-list')), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 2));
     expect(find.text("Couldn't load rooms"), findsOneWidget);
