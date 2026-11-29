@@ -326,6 +326,23 @@ void main() {
       debugPrint = originalDebugPrint;
     });
 
+    test('a second sign-out while one is running waits for it', () async {
+      final adapter = RouteHttpAdapter(backend);
+      final c = await signedIn(adapter);
+      final gate = Completer<Reply>();
+      adapter.reply = (_) => gate.future;
+      final auth = c.read(authControllerProvider.notifier);
+
+      final first = auth.logout();
+      final second = auth.logout();
+      await Future<void>.delayed(Duration.zero);
+      gate.complete(ok());
+      await Future.wait([first, second]);
+
+      expect(adapter.to('POST', '/device-tokens/unregister'), hasLength(1));
+      expect(c.read(authControllerProvider).value, isNull);
+    });
+
     test('without a push ID, signs out without calling the backend', () async {
       final adapter = RouteHttpAdapter(backend);
       final c = makeContainer(adapter);

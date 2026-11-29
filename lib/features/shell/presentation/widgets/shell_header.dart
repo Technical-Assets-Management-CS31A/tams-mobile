@@ -16,11 +16,15 @@ class ShellHeader extends StatefulWidget {
     required this.subtitle,
     required this.onSignOut,
     this.badge,
+    this.signingOut = false,
   });
 
   final String title;
   final String subtitle;
   final VoidCallback onSignOut;
+
+  /// Sign out is under way: the button shows progress and can't be tapped.
+  final bool signingOut;
 
   /// Short status beside the title, such as "2 unread". Hidden when null.
   final String? badge;
@@ -99,15 +103,25 @@ class _ShellHeaderState extends State<ShellHeader>
                 start: 0.15,
                 child: IconButton(
                   tooltip: 'Sign out',
-                  onPressed: widget.onSignOut,
+                  onPressed: widget.signingOut ? null : widget.onSignOut,
                   style: IconButton.styleFrom(
                     backgroundColor: BrandColors.field,
+                    disabledBackgroundColor: BrandColors.field,
                     foregroundColor: BrandColors.muted,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: const Icon(Icons.logout_rounded, size: 20),
+                  icon: widget.signingOut
+                      ? const SizedBox.square(
+                          key: Key('signing-out'),
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: BrandColors.muted,
+                          ),
+                        )
+                      : const Icon(Icons.logout_rounded, size: 20),
                 ),
               ),
             ],
