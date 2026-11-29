@@ -122,6 +122,14 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
     Map<String, String>? photoHeaders(String? url) =>
         authHeadersFor(url, token: token, apiBaseUrl: apiBaseUrl);
 
+    // White like the shell header above it.
+    return ColoredBox(color: Colors.white, child: _body(state, photoHeaders));
+  }
+
+  Widget _body(
+    AsyncValue<PendingApprovals> state,
+    Map<String, String>? Function(String? url) photoHeaders,
+  ) {
     return switch (state) {
       AsyncValue(:final value?) => RefreshIndicator(
         onRefresh: _controller.refresh,
