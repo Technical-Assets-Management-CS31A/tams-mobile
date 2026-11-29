@@ -113,4 +113,34 @@ void main() {
     expect(find.byKey(const Key('profile-load-error')), findsNothing);
     expect(find.text('EMP-0042'), findsOneWidget);
   });
+
+  testWidgets('a failed refresh shows the error over the loaded details', (
+    tester,
+  ) async {
+    final profile = FakeProfileRepository();
+    await _pump(tester, profile);
+    expect(find.byKey(const Key('profile-load-error')), findsNothing);
+
+    profile.error = offlineFailure;
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(profile.calls, 2);
+    expect(find.byKey(const Key('profile-load-error')), findsOneWidget);
+    // The details from the first load stay underneath.
+    expect(find.text('Maria Santos'), findsOneWidget);
+    expect(find.text('EMP-0042'), findsOneWidget);
+  });
+
+  testWidgets('an unknown role from the server keeps the saved one', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakeProfileRepository(testProfile(role: UserRole.unknown)),
+    );
+
+    expect(find.text('Instructor'), findsNWidgets(2));
+    expect(find.text('No role'), findsNothing);
+  });
 }

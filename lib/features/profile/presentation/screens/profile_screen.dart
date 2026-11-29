@@ -30,11 +30,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final saved = ref.watch(authControllerProvider).value;
     final state = ref.watch(profileProvider);
     final profile = state.value;
-    final error = state.hasValue ? null : state.error;
+    // Riverpod keeps the last profile when a reload fails, so check the
+    // error itself: the banner shows over those details.
+    final error = state.hasError ? state.error : null;
 
     final name = profile?.name ?? saved?.name;
     final email = profile?.email ?? saved?.email ?? '';
-    final role = profile?.role ?? saved?.role ?? UserRole.unknown;
+    // An unknown role keeps the saved one, as the tabs do.
+    final role = switch (profile?.role) {
+      final role? when role != UserRole.unknown => role,
+      _ => saved?.role ?? UserRole.unknown,
+    };
     final employeeNo = profile?.employeeNo;
 
     return BrandPage(
@@ -284,7 +290,7 @@ class _Detail extends StatelessWidget {
   }
 }
 
-/// The latest details couldn't load; the saved ones show underneath.
+/// The latest details couldn't load; the last ones we have show underneath.
 class _LoadError extends StatelessWidget {
   const _LoadError({required this.error, required this.onRetry});
 
@@ -311,8 +317,8 @@ class _LoadError extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              "Couldn't load your latest details, so these are the ones "
-              'saved on this phone. $message',
+              "Couldn't load your latest details, so these may be out of "
+              'date. $message',
               style: brandText(13, color: BrandColors.warning),
             ),
           ),
