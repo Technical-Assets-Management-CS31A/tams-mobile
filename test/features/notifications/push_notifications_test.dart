@@ -17,6 +17,7 @@ import 'package:tams_mobile/features/auth/presentation/controllers/auth_controll
 import 'package:tams_mobile/features/loans/domain/entities/loan_detail.dart';
 import 'package:tams_mobile/features/loans/domain/repositories/loans_repository.dart';
 import 'package:tams_mobile/features/loans/presentation/controllers/loan_detail_provider.dart';
+import 'package:tams_mobile/features/notifications/data/notification_sound.dart';
 import 'package:tams_mobile/features/notifications/data/push_messaging.dart';
 import 'package:tams_mobile/features/notifications/presentation/controllers/device_token_sync.dart';
 import 'package:tams_mobile/features/notifications/presentation/controllers/push_notifications.dart';
@@ -59,6 +60,13 @@ class _FakeMessaging implements PushMessaging {
     opened.close();
     registered.close();
   }
+}
+
+class _FakeSound implements NotificationSound {
+  int plays = 0;
+
+  @override
+  Future<void> play() async => plays++;
 }
 
 class _SignedIn extends AuthController {
@@ -154,6 +162,7 @@ class _Harness {
     this.alerts,
     this.loans,
     this.tokens,
+    this.sound,
   );
 
   final ProviderContainer container;
@@ -163,6 +172,7 @@ class _Harness {
   final FakeAlertsRepository alerts;
   final _NoLoans loans;
   final FakeDeviceTokensRepository tokens;
+  final _FakeSound sound;
 
   String get location => router.routerDelegate.currentConfiguration.uri.path;
 }
@@ -180,6 +190,7 @@ Future<_Harness> _pump(
   final alerts = FakeAlertsRepository();
   final loans = _NoLoans();
   final tokens = FakeDeviceTokensRepository();
+  final sound = _FakeSound();
   final rootKey = GlobalKey<NavigatorState>();
   final router = GoRouter(
     navigatorKey: rootKey,
@@ -205,6 +216,7 @@ Future<_Harness> _pump(
       alertsRepositoryProvider.overrideWithValue(alerts),
       loansRepositoryProvider.overrideWithValue(loans),
       deviceTokensRepositoryProvider.overrideWithValue(tokens),
+      notificationSoundProvider.overrideWithValue(sound),
     ],
   );
   addTearDown(container.dispose);
@@ -230,6 +242,7 @@ Future<_Harness> _pump(
     alerts,
     loans,
     tokens,
+    sound,
   );
 }
 
@@ -394,13 +407,32 @@ void main() {
       expect(find.text('View'), findsNothing);
     });
 
-    testWidgets('data-only push shows nothing', (tester) async {
+    testWidgets('data-only push shows nothing and stays silent', (
+      tester,
+    ) async {
       final h = await _pump(tester);
 
       h.messaging.foreground.add(_push('approval.requested', title: null));
       await _showSnackBar(tester);
 
       expect(find.byType(SnackBar), findsNothing);
+      expect(h.sound.plays, 0);
+    });
+
+    testWidgets('plays the notification sound once per push shown, as the '
+        'OS does in the background (PRD 10.2)', (tester) async {
+      final h = await _pump(tester);
+      expect(h.sound.plays, 0);
+
+      h.messaging.foreground.add(
+        _push('approval.requested', title: 'New borrow request'),
+      );
+      await _showSnackBar(tester);
+      expect(h.sound.plays, 1);
+
+      h.messaging.foreground.add(_notice());
+      await _showSnackBar(tester);
+      expect(h.sound.plays, 2);
     });
 
     testWidgets('a new approval request reloads Pending Approvals', (
