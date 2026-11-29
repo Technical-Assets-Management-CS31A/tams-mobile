@@ -251,6 +251,23 @@ void main() {
     }
   });
 
+  testWidgets('loan events reload an open loan detail too', (tester) async {
+    final h = await _start(tester);
+    h.loans.loans = [openLoan('a', dueAt: _now.add(const Duration(hours: 1)))];
+    // The detail screen keeps it alive while open.
+    h.container.listen(loanDetailProvider('a'), (_, _) {});
+    h.signIn(_fresh);
+    await tester.pump();
+    expect(h.loans.detailCalls, ['a']);
+
+    for (final event in ['asset.statusChanged', 'loan.overdue']) {
+      final calls = h.loans.detailCalls.length;
+      h.last.send(event);
+      await tester.pump();
+      expect(h.loans.detailCalls, hasLength(calls + 1), reason: event);
+    }
+  });
+
   testWidgets('warnings, anomalies and overdue reload Alerts, My Loans and '
       'the pending list, since they can freeze', (tester) async {
     final h = await _start(tester);

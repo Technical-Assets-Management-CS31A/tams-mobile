@@ -11,6 +11,9 @@ class FakeLoansRepository implements LoansRepository {
   Object? error;
   int listCalls = 0;
 
+  /// The ids asked for from `GET /loans/{id}`, in order.
+  final detailCalls = <String>[];
+
   /// Loan History: every loan, open or closed, by `status`
   /// ([LoanHistoryFilter.status]); [loans] when unset.
   List<LoanDetail>? history;
@@ -57,6 +60,7 @@ class FakeLoansRepository implements LoansRepository {
 
   @override
   Future<LoanDetail> detail(String id) async {
+    detailCalls.add(id);
     if (error case final e?) throw e;
     return loans.firstWhere(
       (l) => l.id == id,

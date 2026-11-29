@@ -179,7 +179,7 @@ class LiveUpdates {
       // Room). `asset.statusChanged` names only the item, not the loan, so
       // the whole list is reloaded.
       case 'loan.created' || 'asset.statusChanged':
-        _ref.invalidate(myLoansProvider);
+        _reloadLoans();
       default:
         // Warnings, anomalies and overdue loans: a new alert, a loan's live
         // status changed, and maybe a freeze, in case `instructor.frozen`
@@ -191,8 +191,16 @@ class LiveUpdates {
   void _reloadAll() {
     _ref
       ..invalidate(approvalsControllerProvider)
-      ..invalidate(alertsControllerProvider)
-      ..invalidate(myLoansProvider);
+      ..invalidate(alertsControllerProvider);
+    _reloadLoans();
+  }
+
+  /// My Loans, and any loan detail on screen: events don't always say
+  /// which loan changed, and a closed detail isn't kept, so all are reloaded.
+  void _reloadLoans() {
+    _ref
+      ..invalidate(myLoansProvider)
+      ..invalidate(loanDetailProvider);
   }
 
   void dispose() {
