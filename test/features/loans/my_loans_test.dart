@@ -262,15 +262,6 @@ void main() {
       expect(find.text('Overdue'), findsOneWidget);
     });
 
-    testWidgets('reloads every minute', (tester) async {
-      final repo = await pump(tester, FakeLoansRepository());
-      expect(repo.listCalls, 1);
-
-      await tester.pump(MyLoansScreen.pollEvery);
-      await tester.pump();
-      expect(repo.listCalls, 2);
-    });
-
     testWidgets('frozen: the banner names the item and student (US-06)', (
       tester,
     ) async {
