@@ -232,6 +232,25 @@ void main() {
     expect(h.approvals.pendingCalls, before + 2);
   });
 
+  testWidgets('a new loan or an item status change reloads My Loans only', (
+    tester,
+  ) async {
+    final h = await _start(tester);
+    h.signIn(_fresh);
+    await tester.pump();
+
+    for (final event in ['loan.created', 'asset.statusChanged']) {
+      final approvals = h.approvals.pendingCalls;
+      final alerts = h.alerts.listedPages.length;
+      final loans = h.loans.listCalls;
+      h.last.send(event);
+      await tester.pump();
+      expect(h.loans.listCalls, loans + 1, reason: event);
+      expect(h.approvals.pendingCalls, approvals, reason: event);
+      expect(h.alerts.listedPages, hasLength(alerts), reason: event);
+    }
+  });
+
   testWidgets('warnings, anomalies and overdue reload Alerts, My Loans and '
       'the pending list, since they can freeze', (tester) async {
     final h = await _start(tester);
