@@ -52,8 +52,8 @@ These match unchecked items in [mobile-phase-plan.md](mobile-phase-plan.md). Che
 
 This was the Phase 2 blocker. The endpoints now exist.
 
-- [ ] `POST /device-tokens` with `{token, platform}` – send the phone's push token to the backend (FR-2.1, O3). `platform` is `ANDROID`, `IOS` or `WEB`. The backend pushes approval requests and every stored notice (late arrival, overdue, missing, anomaly) to the tokens it has. A user with no token gets no pushes.
-- [ ] `POST /device-tokens/unregister` with `{token}` – stop pushes to this phone on sign-out.
+- [x] `POST /device-tokens` with `{token, platform}` – send the phone's push token to the backend (FR-2.1, O3). `platform` is `ANDROID`, `IOS` or `WEB`. The backend pushes approval requests and every stored notice (late arrival, overdue, missing, anomaly) to the tokens it has. A user with no token gets no pushes.
+- [x] `POST /device-tokens/unregister` with `{token}` – stop pushes to this phone on sign-out.
 
 ### Loans and freezes (Phase 3)
 
