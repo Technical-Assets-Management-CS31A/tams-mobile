@@ -23,4 +23,7 @@ class ApiConstants {
   static const loginPath = '/auth/login';
 
   static const refreshPath = '/auth/refresh';
+
+  /// The signed-in user (`UserDto`).
+  static const mePath = '/auth/me';
 }
