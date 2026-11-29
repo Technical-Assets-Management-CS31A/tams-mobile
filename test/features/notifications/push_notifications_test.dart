@@ -627,6 +627,23 @@ void main() {
       expect(h.tokens.registered, hasLength(2));
     });
 
+    testWidgets('a session renewed while signing out does not register the '
+        'phone again', (tester) async {
+      final h = await _pump(tester, auth: _Switchable.new);
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+      // The access token had expired: the unregister call's 401 renews it.
+      h.tokens.whileUnregistering = () async => auth(h).renew('t-ana-2');
+
+      await auth(h).logout();
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.unregistered, ['fid-1']);
+      expect(h.tokens.registered, hasLength(1));
+    });
+
     testWidgets('signing out waits for a register call in flight', (
       tester,
     ) async {
@@ -645,6 +662,23 @@ void main() {
       registering.complete();
       await loggedOut;
       expect(h.tokens.unregistered, ['fid-1']);
+    });
+
+    testWidgets('signing out twice still registers on the next sign-in', (
+      tester,
+    ) async {
+      final h = await _pump(tester, auth: _Switchable.new);
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+
+      await auth(h).logout();
+      await auth(h).logout();
+      auth(h).signIn(_ben);
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.registered, hasLength(2));
     });
   });
 }
