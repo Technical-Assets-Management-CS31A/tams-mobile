@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +21,7 @@ import '../features/shell/presentation/screens/app_shell.dart';
 import '../features/splash/presentation/controllers/app_ready_provider.dart';
 import '../features/splash/presentation/screens/splash_screen.dart';
 import 'locations.dart';
+import 'pending_location.dart';
 
 /// Where instructors and admins land: the first tab of the shell.
 const homeLocation = '/approvals';
@@ -52,19 +55,21 @@ bool canOpen(UserRole role, String location) {
 
 /// Where to send the user for [location], or null to stay there.
 /// Everyone sees /splash until the app is [ready]. After that, signed-out
-/// users can only see /login and signed-in users never see it.
+/// users can only see /login and signed-in users never see it: they go to
+/// [pending] (see [PendingLocation]) if [role] can open it, else home.
 String? authRedirect({
   required bool ready,
   required bool loggedIn,
   required String location,
   UserRole role = UserRole.unknown,
+  String? pending,
 }) {
   if (!ready) return location == '/splash' ? null : '/splash';
   final atLogin = location == '/login';
   if (!loggedIn && !atLogin) return '/login';
   if (!loggedIn) return null;
   if (atLogin || location == '/' || location == '/splash') {
-    return homeFor(role);
+    return pending != null && canOpen(role, pending) ? pending : homeFor(role);
   }
   // Also after a role change on the profile screen, or a push for a tab
   // this role doesn't have.
@@ -96,11 +101,20 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final user = ref.read(authControllerProvider).value;
+      final ready = ref.read(appReadyProvider).hasValue;
+      final pending = ref.read(pendingLocationProvider);
+      // Only set while on /splash or /login, so this redirect is the one
+      // leaving them: it opens the pending screen, or drops it when the role
+      // can't. Cleared after the redirect, which may run during a build.
+      if (pending != null && ready && user != null) {
+        scheduleMicrotask(ref.read(pendingLocationProvider.notifier).clear);
+      }
       return authRedirect(
-        ready: ref.read(appReadyProvider).hasValue,
+        ready: ready,
         loggedIn: user != null,
         location: state.matchedLocation,
         role: user?.role ?? UserRole.unknown,
+        pending: pending,
       );
     },
     routes: [
