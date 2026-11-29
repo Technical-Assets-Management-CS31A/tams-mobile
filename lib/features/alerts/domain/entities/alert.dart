@@ -133,6 +133,7 @@ class AlertsFeed {
     required this.total,
     required this.page,
     this.reachedEnd = false,
+    this.moreFailed = false,
   });
 
   factory AlertsFeed.first(AlertsPage page) => AlertsFeed(
@@ -154,6 +155,9 @@ class AlertsFeed {
 
   /// The server sent an empty page: there is nothing after [page].
   final bool reachedEnd;
+
+  /// Loading the page after [page] failed; the screen offers a retry.
+  final bool moreFailed;
 
   /// [items] can stay short of [total] for good (a malformed row is
   /// skipped, or one was deleted meanwhile), so an empty page also ends it.
@@ -185,8 +189,18 @@ class AlertsFeed {
       total: total,
       page: page,
       reachedEnd: reachedEnd,
+      moreFailed: moreFailed,
     );
   }
+
+  AlertsFeed withMoreFailed(bool failed) => AlertsFeed(
+    items: items,
+    unreadCount: unreadCount,
+    total: total,
+    page: page,
+    reachedEnd: reachedEnd,
+    moreFailed: failed,
+  );
 
   static List<Alert> _newestFirst(List<Alert> alerts) =>
       [...alerts]..sort((a, b) => b.createdAt.compareTo(a.createdAt));

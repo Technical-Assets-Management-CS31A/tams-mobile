@@ -44,21 +44,27 @@ class AlertsController extends AsyncNotifier<AlertsFeed> {
     state = result;
   }
 
-  /// Adds the next page. A failure leaves the list as it is; scrolling to
-  /// the end again retries.
+  /// Adds the next page. A failure keeps the list and marks it
+  /// [AlertsFeed.moreFailed]; calling this again retries.
   Future<void> loadMore() async {
-    final current = state.value;
+    var current = state.value;
     if (current == null || !current.hasMore || _loadingMore) return;
+    if (current.moreFailed) {
+      current = current.withMoreFailed(false);
+      state = AsyncData(current);
+    }
     _loadingMore = true;
     try {
       final next = await _repo.list(page: current.page + 1);
-      final latest = state.value;
       // A refresh meanwhile started the list over; this page is stale.
-      if (latest != null && identical(latest, current)) {
-        state = AsyncData(latest.adding(next));
+      if (ref.mounted && identical(state.value, current)) {
+        state = AsyncData(current.adding(next));
       }
     } catch (e) {
       debugPrint('Could not load more alerts: $e');
+      if (ref.mounted && identical(state.value, current)) {
+        state = AsyncData(current.withMoreFailed(true));
+      }
     } finally {
       _loadingMore = false;
     }
