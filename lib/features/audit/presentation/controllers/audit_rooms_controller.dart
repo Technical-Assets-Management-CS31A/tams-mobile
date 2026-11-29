@@ -72,7 +72,7 @@ class AuditRoomsController extends AsyncNotifier<AuditRoomsState> {
   Duration get _limit => ref.read(auditRoomsTimeoutProvider);
 
   String get _timedOut =>
-      'The server took longer than ${_limit.inSeconds} seconds to answer.';
+      'TAMS is taking too long to respond. Please try again.';
 
   @override
   Future<AuditRoomsState> build() {

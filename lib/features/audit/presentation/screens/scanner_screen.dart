@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/network/connectivity.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
@@ -67,12 +66,12 @@ class ScannerScreen extends ConsumerWidget {
             ],
           ),
         ),
-        AsyncValue(:final error?) => EmptyState(
-          icon: Icons.error_outline,
+        AsyncValue(:final error?) => ErrorState(
+          icon: Icons.error_outline_rounded,
           title: "Couldn't open this audit",
-          message: error is Failure
-              ? error.message
-              : 'Something went wrong. Please try again.',
+          error: error,
+          retryLabel: 'Go back',
+          onRetry: () => Navigator.of(context).maybePop(),
         ),
         _ => const Center(
           child: CircularProgressIndicator(color: BrandColors.primary),
