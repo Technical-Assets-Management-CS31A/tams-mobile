@@ -20,6 +20,11 @@ import '../widgets/freeze_banner.dart';
 class ApprovalsScreen extends ConsumerStatefulWidget {
   const ApprovalsScreen({super.key});
 
+  /// How often the list is fetched again while it is on screen, in case a
+  /// push or live event about a new request never arrives (PRD 10.2: a
+  /// missed push must not cost the student their 120 s).
+  static const pollEvery = Duration(seconds: 5);
+
   @override
   ConsumerState<ApprovalsScreen> createState() => _ApprovalsScreenState();
 }
@@ -28,6 +33,13 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
   /// Ticks the countdowns; cards switch to expired when theirs runs out.
   Timer? _ticker;
   late DateTime _now = _clock();
+
+  Timer? _poll;
+  bool _polling = false;
+
+  /// False while another tab is showing: its screen stays built, but
+  /// with tickers off.
+  bool _onScreen = true;
 
   /// Requests with a decision on its way to the server.
   final _busy = <String>{};
@@ -40,6 +52,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _poll = Timer.periodic(ApprovalsScreen.pollEvery, (_) => _pollServer());
     // The ticker skips rebuilds in the background; catch up on return.
     _lifecycle = AppLifecycleListener(onResume: _catchUp);
   }
@@ -47,6 +60,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _poll?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -61,6 +75,23 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
     final requests = ref.read(approvalsControllerProvider).value?.items;
     final counting = requests?.any((r) => !r.isExpired(shownAt)) ?? false;
     if (counting && _inForeground) setState(() {});
+  }
+
+  /// Reloads the list if the instructor can see it. Not while a decision
+  /// is being sent: a list fetched before the server saw it would bring the
+  /// request back after it was taken off. Not on the error screen either:
+  /// Riverpod already retries a failed load there, and a poll would flash
+  /// a spinner every few seconds. A failed poll keeps the list it had.
+  Future<void> _pollServer() async {
+    if (!mounted || _polling || !_onScreen || !_inForeground) return;
+    if (_busy.isNotEmpty) return;
+    if (ref.read(approvalsControllerProvider).value == null) return;
+    _polling = true;
+    try {
+      await _controller.refresh();
+    } finally {
+      _polling = false;
+    }
   }
 
   void _catchUp() {
@@ -82,6 +113,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _onScreen = TickerMode.valuesOf(context).enabled;
     final state = ref.watch(approvalsControllerProvider);
     final token = ref.watch(authTokenProvider);
     final apiBaseUrl = ref.watch(dioProvider).options.baseUrl;
