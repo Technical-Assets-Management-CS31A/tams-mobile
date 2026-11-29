@@ -16,10 +16,14 @@ import '../../data/live_connection.dart';
 const liveHubPath = '/hubs/live';
 
 /// The PRD 6.4 events the hub sends to an instructor's own group
-/// (`user:{id}`). Staff-only events such as `asset.statusChanged` never
-/// reach the app, so My Loans still polls for check-ins at the room.
+/// (`user:{id}`). `loan.created` and `asset.statusChanged` come for loans I
+/// approved (or coordinate, for event loans), so a check-in at the room
+/// shows at once; a status change for an item not on a loan goes to staff
+/// only.
 const liveEvents = [
   'approval.requested',
+  'loan.created',
+  'asset.statusChanged',
   'instructor.frozen',
   'instructor.unfrozen',
   'warning.issued',
@@ -30,8 +34,8 @@ const liveEvents = [
 
 /// Keeps the app connected to the real-time hub while signed in (PRD 6.1),
 /// and reloads the list an event is about: a new request shows on Pending
-/// Approvals, a freeze on the banner, a warning on Alerts and My Loans,
-/// within a second instead of at the next poll.
+/// Approvals, a freeze on the banner, a new loan or a check-in on My Loans,
+/// a warning on Alerts and My Loans, within a second.
 ///
 /// Only reloads data; pushes are what the user sees and taps
 /// ([PushNotifications]), so an event never shows twice. In the
@@ -171,6 +175,11 @@ class LiveUpdates {
       // The freeze banner comes with the pending list.
       case 'instructor.frozen' || 'instructor.unfrozen':
         _ref.invalidate(approvalsControllerProvider);
+      // A new loan, or its item moved (At Counter, In Transit, Verified in
+      // Room). `asset.statusChanged` names only the item, not the loan, so
+      // the whole list is reloaded.
+      case 'loan.created' || 'asset.statusChanged':
+        _ref.invalidate(myLoansProvider);
       default:
         // Warnings, anomalies and overdue loans: a new alert, a loan's live
         // status changed, and maybe a freeze, in case `instructor.frozen`
