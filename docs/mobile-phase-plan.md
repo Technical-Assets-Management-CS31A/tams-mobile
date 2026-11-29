@@ -46,8 +46,12 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
   - [x] Tests: sent on sign-in, sent again when the token changes and for a new user, removed on sign-out, a failed call changes nothing on screen
   - [ ] On a real phone: a kiosk checkout's approval push arrives within 3 s (FR-2.1, US-04), and a late arrival or overdue notice arrives as a push (US-05)
   - [ ] iOS: pushes need the Push Notifications capability and the `remote-notification` background mode in Xcode, and an APNs key uploaded to the Firebase project. Until then an iPhone registers but gets no pushes. Needs a Mac and an Apple Developer account
-- [ ] Reload pending approvals from the server every few seconds while the screen is open, in case a push is missed (Risk: "Instructors miss approval pushes")
-- [ ] Sound on approval push notifications (Risk mitigation, PRD 10.2)
+- [x] Reload pending approvals from the server every 5 s while the screen is open, in case a push is missed (Risk: "Instructors miss approval pushes"). Only while the Approvals tab is showing and the app is in the foreground. Skipped while an approve or decline is being sent, and on the error screen (Riverpod already retries there)
+- [ ] ⚠️ Sound on approval push notifications (Risk mitigation, PRD 10.2)
+  - [x] Android, app in the background: `MainActivity` creates the high-importance `high_importance_channel`, so pushes play the phone's notification sound and pop up. The manifest's `default_notification_channel_id` was outside `<application>`, so FCM ignored it and used "Miscellaneous", which doesn't pop up. FCM also uses this channel when the backend names a channel the app doesn't have
+  - [x] Android, app open: the in-app banner plays the phone's notification sound (`tams/notification_sound` method channel). Silent mode and Do Not Disturb mute it
+  - [ ] iOS: no sound yet. For the background, the backend's APNs payload needs `sound: default`. For the foreground, `tams/notification_sound` needs a handler in `AppDelegate`. Needs the iOS push setup above first
+  - [ ] On a real Android phone: an approval push sounds and pops up with the app closed, and sounds with the app open
 
 ## Phase 3 – Loans, alerts and freezes (Sprint 3: F2, F6, US-05 to US-07)
 
