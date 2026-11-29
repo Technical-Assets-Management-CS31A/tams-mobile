@@ -37,14 +37,15 @@ Mobile (Flutter) scope from the PRD (§6.6 screens, F2, F6, F7, §6.4 events, NF
 - [x] Tapping a push opens the right tab or loan
 - [x] `approval.requested` push reloads the Approvals list
 - [ ] **Send the phone's push token to the backend (FR-2.1, O3).** No longer blocked: the endpoints are deployed. Until this is done, no pushes reach the phone.
-  - [ ] Once signed in and registered with FCM, send `POST /device-tokens` with `{token, platform}`, where `platform` is `ANDROID` or `IOS`
-  - [ ] Send it again when FCM gives a new token (`onRegistered` fires again) and after every sign-in. The backend moves a token it already has to whoever sends it, so a shared phone follows the last user
-  - [ ] On sign-out, send `POST /device-tokens/unregister` with `{token}` before the session is cleared, since it needs the access token. The backend only removes the caller's own token, and calling it twice is fine
-  - [ ] If either call fails, don't block sign-in or sign-out. Try again on the next app start or sign-in. On `409 DEVICE_TOKEN_CONFLICT`, retry once
-  - [ ] Keep the token out of debug logs (the redacting log interceptor)
-  - [ ] Remove the `TODO` in `PushNotifications._onRegistered`
-  - [ ] Tests: sent on sign-in, sent again when the token changes and for a new user, removed on sign-out, a failed call changes nothing on screen
+  - [x] Once signed in and registered with FCM, send `POST /device-tokens` with `{token, platform}`, where `platform` is `ANDROID` or `IOS`. The "token" is the Firebase Installation ID that `onRegistered` gives (firebase_messaging 17). FCM's HTTP v1 send still takes it in `message.token`, which the backend uses, but marks that field deprecated in favor of `message.fid`
+  - [x] Send it again when FCM gives a new token (`onRegistered` fires again) and after every sign-in. The backend moves a token it already has to whoever sends it, so a shared phone follows the last user
+  - [x] On sign-out, send `POST /device-tokens/unregister` with `{token}` before the session is cleared, since it needs the access token. The backend only removes the caller's own token, and calling it twice is fine
+  - [x] If either call fails, don't block sign-in or sign-out. Try again on the next app start or sign-in. On `409 DEVICE_TOKEN_CONFLICT`, retry once. Sign-out waits at most 3 s for the unregister call
+  - [x] Keep the token out of debug logs (the redacting log interceptor)
+  - [x] Remove the `TODO` in `PushNotifications._onRegistered`
+  - [x] Tests: sent on sign-in, sent again when the token changes and for a new user, removed on sign-out, a failed call changes nothing on screen
   - [ ] On a real phone: a kiosk checkout's approval push arrives within 3 s (FR-2.1, US-04), and a late arrival or overdue notice arrives as a push (US-05)
+  - [ ] iOS: pushes need the Push Notifications capability and the `remote-notification` background mode in Xcode, and an APNs key uploaded to the Firebase project. Until then an iPhone registers but gets no pushes. Needs a Mac and an Apple Developer account
 - [ ] Reload pending approvals from the server every few seconds while the screen is open, in case a push is missed (Risk: "Instructors miss approval pushes")
 - [ ] Sound on approval push notifications (Risk mitigation, PRD 10.2)
 
