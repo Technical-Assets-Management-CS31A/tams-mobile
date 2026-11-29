@@ -135,7 +135,13 @@ void main() {
       await pump(tester, FakeLoansRepository()..history = [open]);
       await tester.tap(find.byKey(const ValueKey('history-filter-cancelled')));
       await tester.pumpAndSettle();
-      expect(find.text('No cancelled loans you approved.'), findsOneWidget);
+      expect(find.text('No cancelled loans'), findsOneWidget);
+      expect(
+        find.text(
+          'None of the loans you approved are cancelled. Try another filter.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('scrolling to the end loads the next page', (tester) async {

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/network/auth_headers.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/token_provider.dart';
@@ -37,17 +36,10 @@ class LoanDetailScreen extends ConsumerWidget {
           onRefresh: reload,
           child: _Body(loan: value, now: ref.watch(clockProvider)()),
         ),
-        AsyncValue(:final error?) => EmptyState(
-          icon: Icons.cloud_off_outlined,
+        AsyncValue(:final error?) => ErrorState(
           title: "Couldn't load this loan",
-          message: error is Failure
-              ? error.message
-              : 'Something went wrong. Please try again.',
-          action: FilledButton(
-            onPressed: () => ref.invalidate(loanDetailProvider(loanId)),
-            style: BrandButtons.primary(),
-            child: const Text('Try again'),
-          ),
+          error: error,
+          onRetry: () => ref.invalidate(loanDetailProvider(loanId)),
         ),
         _ => const Center(
           child: CircularProgressIndicator(color: BrandColors.primary),

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -127,17 +126,10 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
         color: BrandColors.primary,
         onRefresh: _reload,
         child: _FillScrollable(
-          child: EmptyState(
-            icon: Icons.cloud_off_outlined,
+          child: ErrorState(
             title: "Couldn't load your loans",
-            message: error is Failure
-                ? error.message
-                : 'Something went wrong. Please try again.',
-            action: FilledButton(
-              onPressed: () => ref.invalidate(myLoansProvider),
-              style: BrandButtons.primary(),
-              child: const Text('Try again'),
-            ),
+            error: error,
+            onRetry: () => ref.invalidate(myLoansProvider),
           ),
         ),
       ),

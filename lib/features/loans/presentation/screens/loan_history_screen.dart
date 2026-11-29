@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
@@ -55,11 +54,14 @@ class LoanHistoryScreen extends ConsumerWidget {
                     ? _FillScrollable(
                         child: EmptyState(
                           icon: Icons.history,
-                          title: 'No loans',
+                          title: value.filter == LoanHistoryFilter.all
+                              ? 'No loans yet'
+                              : 'No ${value.filter.label.toLowerCase()} loans',
                           message: value.filter == LoanHistoryFilter.all
                               ? 'Loans you approve will be listed here.'
-                              : 'No ${value.filter.label.toLowerCase()} '
-                                    'loans you approved.',
+                              : 'None of the loans you approved are '
+                                    '${value.filter.label.toLowerCase()}. '
+                                    'Try another filter.',
                         ),
                       )
                     : _list(context, value, now, controller),
@@ -68,17 +70,10 @@ class LoanHistoryScreen extends ConsumerWidget {
                 color: BrandColors.primary,
                 onRefresh: controller.refresh,
                 child: _FillScrollable(
-                  child: EmptyState(
-                    icon: Icons.cloud_off_outlined,
+                  child: ErrorState(
                     title: "Couldn't load your loan history",
-                    message: error is Failure
-                        ? error.message
-                        : 'Something went wrong. Please try again.',
-                    action: FilledButton(
-                      onPressed: controller.refresh,
-                      style: BrandButtons.primary(),
-                      child: const Text('Try again'),
-                    ),
+                    error: error,
+                    onRetry: controller.refresh,
                   ),
                 ),
               ),
