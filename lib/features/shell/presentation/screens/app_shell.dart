@@ -12,6 +12,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../loans/presentation/controllers/loan_detail_provider.dart';
 import '../../../notifications/presentation/controllers/live_updates.dart';
 import '../widgets/shell_header.dart';
+import '../widgets/shell_nav_bar.dart';
 
 /// One bottom-navigation tab. Order matches the shell route's branches.
 class ShellTab {
@@ -188,7 +189,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         // The bar needs two tabs; a role with one has nowhere to switch.
         bottomNavigationBar: visible.length < 2
             ? null
-            : NavigationBar(
+            : ShellNavBar(
                 selectedIndex: selected < 0 ? 0 : selected,
                 onDestinationSelected: (i) => navigationShell.goBranch(
                   visible[i],
@@ -211,9 +212,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   static Widget _badged(ShellTab tab, IconData icon, int unread) =>
       tab != alertsTab || unread == 0
       ? Icon(icon)
-      : Badge(
+      : ShellNavBar.badge(
           key: const Key('alerts-badge'),
-          label: Text(unread > 99 ? '99+' : '$unread'),
+          label: unread > 99 ? '99+' : '$unread',
           child: Icon(icon),
         );
 }
