@@ -85,8 +85,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         ref.read(alertsControllerProvider.notifier).refresh();
-        // Statuses and countdowns moved on while the app was away.
-        ref.invalidate(myLoansProvider);
+        // Statuses and countdowns moved on while the app was away, on My
+        // Loans and on any loan detail open.
+        ref
+          ..invalidate(myLoansProvider)
+          ..invalidate(loanDetailProvider);
         // A lifted freeze sends no push, and the banner comes with the
         // pending list; requests pushed but never tapped are missing too.
         ref.invalidate(approvalsControllerProvider);

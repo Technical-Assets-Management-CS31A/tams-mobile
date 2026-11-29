@@ -122,8 +122,13 @@ class PushNotifications {
     if (alerts && isAlertPush(message.data)) {
       _ref.invalidate(alertsControllerProvider);
     }
-    // Overdue, anomaly and new-loan pushes change a loan's live status.
-    if (isLoanPush(message.data)) _ref.invalidate(myLoansProvider);
+    // Overdue, anomaly and new-loan pushes change a loan's live status, on
+    // My Loans and on any loan detail open.
+    if (isLoanPush(message.data)) {
+      _ref
+        ..invalidate(myLoansProvider)
+        ..invalidate(loanDetailProvider);
+    }
   }
 
   Future<void> _markRead(String id) async {
