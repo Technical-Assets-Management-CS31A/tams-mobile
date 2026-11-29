@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
@@ -15,8 +16,12 @@ import 'package:tams_mobile/features/auth/presentation/controllers/auth_controll
 import 'package:tams_mobile/features/loans/presentation/controllers/loan_detail_provider.dart';
 import 'package:tams_mobile/features/loans/presentation/screens/loan_detail_screen.dart';
 import 'package:tams_mobile/features/loans/presentation/screens/loan_history_screen.dart';
+import 'package:tams_mobile/features/profile/presentation/controllers/profile_provider.dart';
+import 'package:tams_mobile/features/profile/presentation/screens/profile_screen.dart';
+import 'package:tams_mobile/features/profile/presentation/widgets/sign_out_sheet.dart';
 import 'package:tams_mobile/features/shell/presentation/widgets/shell_header.dart';
 import 'package:tams_mobile/routing/app_router.dart';
+import 'package:tams_mobile/routing/locations.dart';
 
 import '../../helpers/audit_fixtures.dart';
 import '../../helpers/audit_overrides.dart';
@@ -24,6 +29,7 @@ import '../../helpers/fake_alerts_repository.dart';
 import '../../helpers/fake_audit_repository.dart';
 import '../../helpers/fake_approvals_repository.dart';
 import '../../helpers/fake_loans_repository.dart';
+import '../../helpers/fake_profile_repository.dart';
 
 /// Signed in as a known user; records sign-outs instead of touching storage.
 class _FakeAuth extends AuthController {
@@ -59,11 +65,12 @@ Future<GoRouter> _pumpShell(
   _FakeAuth? auth,
   AuditDatabase? database,
   FakeAuditRepository? server,
+  FakeProfileRepository? profile,
   String initialLocation = homeLocation,
 }) async {
   final router = GoRouter(
     initialLocation: initialLocation,
-    routes: [shellRoute()],
+    routes: [shellRoute(), profileRoute],
   );
   addTearDown(router.dispose);
   await tester.pumpWidget(
@@ -81,6 +88,9 @@ Future<GoRouter> _pumpShell(
         ),
         authTokenProvider.overrideWith(SignedInToken.new),
         authControllerProvider.overrideWith(() => auth ?? _FakeAuth()),
+        profileRepositoryProvider.overrideWithValue(
+          profile ?? FakeProfileRepository(),
+        ),
         ...auditOverrides(
           server: server ?? (FakeAuditRepository()..roomList.clear()),
           database: database,
@@ -102,6 +112,9 @@ List<String> _barLabels(WidgetTester tester) => [
 ];
 
 void main() {
+  // The profile screen saves a changed role with the session.
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
   testWidgets('History on My Loans opens Loan History, not a loan', (
     tester,
   ) async {
@@ -122,7 +135,8 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(4));
     expect(find.text('No pending approvals'), findsOneWidget);
-    expect(find.byTooltip('Sign out'), findsOneWidget);
+    expect(find.byTooltip('Profile'), findsOneWidget);
+    expect(find.byTooltip('Sign out'), findsNothing);
   });
 
   group('tabs by role', () {
@@ -162,6 +176,75 @@ void main() {
 
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text("You're all caught up"), findsOneWidget);
+    });
+
+    testWidgets('a role changed on the server changes the tabs', (
+      tester,
+    ) async {
+      final router = await _pumpShell(
+        tester,
+        auth: _FakeAuth(UserRole.instructor),
+        profile: FakeProfileRepository(testProfile(role: UserRole.techStaff)),
+      );
+      expect(_barLabels(tester), ['Approvals', 'My Loans', 'Alerts']);
+
+      router.push(profileLocation);
+      await tester.pumpAndSettle();
+      expect(find.text('Technical Personnel'), findsWidgets);
+      expect(find.byType(ProfileScreen), findsOneWidget, reason: 'stays open');
+
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(_barLabels(tester), ['Audit', 'Alerts']);
+      expect(
+        find.descendant(
+          of: find.byType(ShellHeader),
+          matching: find.text('Audit'),
+        ),
+        findsOneWidget,
+        reason: 'Approvals went with the old role',
+      );
+      expect(find.text('No rooms yet'), findsOneWidget);
+    });
+  });
+
+  group('profile', () {
+    testWidgets('the header button opens the profile', (tester) async {
+      await _pumpShell(tester);
+
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing, reason: 'covers it');
+    });
+
+    testWidgets('back returns to the tab it was opened from', (tester) async {
+      final router = await _pumpShell(tester);
+      router.go('/alerts');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfileScreen), findsNothing);
+      expect(router.routeInformationProvider.value.uri.path, '/alerts');
+    });
+
+    testWidgets('each visit loads the latest details', (tester) async {
+      final profile = FakeProfileRepository();
+      final router = await _pumpShell(tester, profile: profile);
+
+      for (var visit = 1; visit <= 2; visit++) {
+        router.push(profileLocation);
+        await tester.pumpAndSettle();
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(profile.calls, visit);
+      }
     });
   });
 
@@ -302,16 +385,23 @@ void main() {
   });
 
   group('sign out', () {
-    Future<_FakeAuth> openSheet(WidgetTester tester) async {
-      final auth = _FakeAuth();
-      await _pumpShell(tester, auth: auth);
+    /// Opens the profile and taps its Sign out button.
+    Future<void> tapSignOut(WidgetTester tester) async {
       // In the app the router's redirect has already loaded the user.
       final container = ProviderScope.containerOf(
         tester.element(find.byType(NavigationBar)),
       );
       await container.read(authControllerProvider.future);
-      await tester.tap(find.byTooltip('Sign out'));
+      await tester.tap(find.byTooltip('Profile'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('profile-sign-out')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<_FakeAuth> openSheet(WidgetTester tester) async {
+      final auth = _FakeAuth();
+      await _pumpShell(tester, auth: auth);
+      await tapSignOut(tester);
       return auth;
     }
 
@@ -319,7 +409,13 @@ void main() {
       final auth = await openSheet(tester);
 
       expect(find.text('Sign out?'), findsOneWidget);
-      expect(find.textContaining('teacher@school.edu'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SignOutSheet),
+          matching: find.textContaining('teacher@school.edu'),
+        ),
+        findsOneWidget,
+      );
       expect(auth.logouts, 0);
     });
 
@@ -356,13 +452,7 @@ void main() {
         database: database,
         server: FakeAuditRepository()..offline = true,
       );
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(NavigationBar)),
-      );
-      await container.read(authControllerProvider.future);
-
-      await tester.tap(find.byTooltip('Sign out'));
-      await tester.pumpAndSettle();
+      await tapSignOut(tester);
 
       expect(find.byKey(const Key('sign-out-unsynced')), findsOneWidget);
       expect(find.textContaining("2 audit scans haven't synced"), findsOne);
@@ -393,7 +483,10 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(find.byKey(const Key('signing-out')), findsOneWidget);
-      await tester.tap(find.byTooltip('Sign out'), warnIfMissed: false);
+      await tester.tap(
+        find.byKey(const Key('profile-sign-out')),
+        warnIfMissed: false,
+      );
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Sign out?'), findsNothing);
       expect(auth.logouts, 1);

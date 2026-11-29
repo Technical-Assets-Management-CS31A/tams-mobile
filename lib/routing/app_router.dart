@@ -14,6 +14,7 @@ import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/loans/presentation/screens/loan_detail_screen.dart';
 import '../features/loans/presentation/screens/loan_history_screen.dart';
 import '../features/loans/presentation/screens/my_loans_screen.dart';
+import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/shell/presentation/screens/app_shell.dart';
 import '../features/splash/presentation/controllers/app_ready_provider.dart';
 import '../features/splash/presentation/screens/splash_screen.dart';
@@ -65,7 +66,8 @@ String? authRedirect({
   if (atLogin || location == '/' || location == '/splash') {
     return homeFor(role);
   }
-  // Also a push for a tab this role doesn't have.
+  // Also after a role change on the profile screen, or a push for a tab
+  // this role doesn't have.
   if (!canOpen(role, location)) return homeFor(role);
   return null;
 }
@@ -111,6 +113,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (_, state) => _fade(state, const LoginScreen()),
       ),
       shellRoute(rootNavigatorKey: rootNavigatorKey),
+      profileRoute,
     ],
   );
 });
@@ -185,6 +188,12 @@ StatefulShellRoute shellRoute({GlobalKey<NavigatorState>? rootNavigatorKey}) =>
         ),
       ],
     );
+
+/// Pushed from the shell header, so back returns to the tab it came from.
+final profileRoute = GoRoute(
+  path: profileLocation,
+  builder: (_, _) => const ProfileScreen(),
+);
 
 StatefulShellBranch _tab(
   String path,
