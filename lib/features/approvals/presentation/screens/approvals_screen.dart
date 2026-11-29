@@ -7,7 +7,9 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/network/auth_headers.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/token_provider.dart';
+import '../../../../core/theme/brand.dart';
 import '../../../../core/utils/clock.dart';
+import '../../../../core/widgets/confirm_sheet.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../domain/entities/pending_approval.dart';
 import '../controllers/approvals_controller.dart';
@@ -132,24 +134,21 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
   ) {
     return switch (state) {
       AsyncValue(:final value?) => RefreshIndicator(
+        color: BrandColors.primary,
         onRefresh: _controller.refresh,
         child: _list(value, photoHeaders),
       ),
       AsyncValue(:final error?) => _Scrollable(
         onRefresh: _controller.refresh,
-        child: EmptyState(
-          icon: Icons.cloud_off_outlined,
+        child: ErrorState(
           title: "Couldn't load approvals",
-          message: error is Failure
-              ? error.message
-              : 'Something went wrong. Please try again.',
-          action: FilledButton.tonal(
-            onPressed: _controller.refresh,
-            child: const Text('Try again'),
-          ),
+          error: error,
+          onRetry: _controller.refresh,
         ),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const Center(
+        child: CircularProgressIndicator(color: BrandColors.primary),
+      ),
     };
   }
 
@@ -221,28 +220,17 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
   }
 
   Future<void> _decline(PendingApproval request) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Decline request?'),
-        content: Text(
-          '${request.studentName} won\'t be able to borrow '
-          '${request.itemName}. This can\'t be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('decline-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Decline'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Decline request?',
+      message:
+          "${request.studentName} won't be able to borrow "
+          "${request.itemName}. This can't be undone.",
+      confirmLabel: 'Decline',
+      confirmKey: const Key('decline-confirm'),
+      destructive: true,
     );
-    if (confirmed != true || !mounted || _expiredMeanwhile(request)) return;
+    if (!confirmed || !mounted || _expiredMeanwhile(request)) return;
 
     final ok = await _send(request, () => _controller.decline(request.id));
     if (ok) _snack('Declined request from ${request.studentName}');
@@ -272,7 +260,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
       _snack(f.message);
       return false;
     } catch (_) {
-      _snack('Something went wrong. Please try again.');
+      _snack(Failure.genericMessage);
       return false;
     } finally {
       // Also catch up the clock: if the server said the request expired,
