@@ -220,6 +220,44 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing, reason: 'covers it');
     });
 
+    testWidgets('a double tap opens one profile', (tester) async {
+      final profile = FakeProfileRepository();
+      final router = await _pumpShell(tester, profile: profile);
+      router.go('/alerts');
+      await tester.pumpAndSettle();
+
+      // Where the user's finger lands: before go_router adds the page,
+      // then while it slides in.
+      final button = tester.getCenter(find.byTooltip('Profile'));
+      await tester.tapAt(button);
+      await tester.tapAt(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(button);
+      await tester.pumpAndSettle();
+
+      expect(profile.calls, 1);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsNothing);
+      expect(router.routeInformationProvider.value.uri.path, '/alerts');
+    });
+
+    testWidgets('opens again after a go replaced it', (tester) async {
+      final router = await _pumpShell(tester);
+
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
+      // As a notification tap does: the profile is never popped.
+      router.go('/alerts');
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsNothing);
+
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+    });
+
     testWidgets('back returns to the tab it was opened from', (tester) async {
       final router = await _pumpShell(tester);
       router.go('/alerts');
