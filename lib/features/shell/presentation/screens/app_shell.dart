@@ -114,6 +114,25 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.dispose();
   }
 
+  /// From a tap on the header's profile button until go_router puts the
+  /// page on screen, a frame later.
+  bool _openingProfile = false;
+
+  /// Ignores a second tap, so a double tap opens one profile. Not reset
+  /// when the push's future completes: that never happens when a `go`, such
+  /// as a notification tap, replaces the profile instead of popping it.
+  void _openProfile() {
+    // Covered by the profile, or anything else, even mid-animation.
+    if (_openingProfile || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    _openingProfile = true;
+    context.push(profileLocation);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openingProfile = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final navigationShell = widget.navigationShell;
@@ -154,7 +173,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               badge: tab == alertsTab && unread > 0
                   ? '${unread > 99 ? '99+' : unread} unread'
                   : null,
-              onProfile: () => context.push(profileLocation),
+              onProfile: _openProfile,
             ),
             Expanded(
               // The header already sits below the status bar.
