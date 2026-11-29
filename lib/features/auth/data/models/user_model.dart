@@ -9,6 +9,7 @@ class UserModel extends User {
     super.refreshToken,
     super.id,
     super.role,
+    super.name,
   });
 
   /// Parses the body of `POST /auth/login`. The tokens can sit at the top
@@ -17,7 +18,8 @@ class UserModel extends User {
   /// The access token may also be called `token`.
   ///
   /// The email comes from `user.email`, then `user.username`, then
-  /// [fallbackEmail] (what the user typed).
+  /// [fallbackEmail] (what the user typed). The name is `user.firstName`
+  /// and `user.lastName`.
   ///
   /// Throws [FormatException] if there is no access token.
   factory UserModel.fromLoginResponse(
@@ -54,6 +56,7 @@ class UserModel extends User {
       role: role == UserRole.unknown
           ? UserRole.fromClaim(claims?['role'])
           : role,
+      name: user is Map ? fullName(user['firstName'], user['lastName']) : null,
     );
   }
 

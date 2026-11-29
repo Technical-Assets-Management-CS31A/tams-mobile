@@ -64,6 +64,7 @@ class AuthController extends AsyncNotifier<User?> {
               role: role == UserRole.unknown
                   ? UserRole.fromClaim(claims?['role'])
                   : role,
+              name: await storage.readName(),
             );
     } catch (e) {
       // e.g. Android keystore reset after a backup restore: the saved
@@ -98,6 +99,7 @@ class AuthController extends AsyncNotifier<User?> {
               refreshToken: user.refreshToken,
               userId: user.id,
               role: user.role == UserRole.unknown ? null : user.role.claim,
+              name: user.name,
             );
       } catch (e) {
         // e.g. a keystore error on Android or Keychain error on iOS. Remove any
@@ -111,6 +113,34 @@ class AuthController extends AsyncNotifier<User?> {
       ref.read(authTokenProvider.notifier).set(user.token);
       return user;
     });
+  }
+
+  /// Takes the role and name from `GET /auth/me` for user [id], since an
+  /// admin may have changed them since sign-in. A new role changes the tabs
+  /// at once. Ignored when another user has signed in meanwhile, and an
+  /// unknown role keeps the one we have.
+  Future<void> applyProfile({
+    required String id,
+    required UserRole role,
+    required String? name,
+  }) async {
+    final user = state.value;
+    if (user == null || (user.id != null && user.id != id)) return;
+    final newRole = role == UserRole.unknown ? user.role : role;
+    final newName = name ?? user.name;
+    if (newRole == user.role && newName == user.name) return;
+    state = AsyncData(user.withProfile(role: newRole, name: newName));
+    try {
+      await ref
+          .read(tokenStorageProvider)
+          .saveProfile(
+            role: newRole == UserRole.unknown ? null : newRole.claim,
+            name: newName,
+          );
+    } catch (e) {
+      // This session keeps the new values; the next start reloads them.
+      debugPrint('Could not save the profile: $e');
+    }
   }
 
   /// Signs out; clearing storage can't keep the user signed in. First tells
