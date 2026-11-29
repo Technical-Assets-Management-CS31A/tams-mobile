@@ -21,5 +21,18 @@ enum UserRole {
 
   bool get canAudit => this == admin || this == techStaff || this == custodian;
 
+  /// Approves borrow requests and follows the loans they approved: the
+  /// Approvals and My Loans tabs.
+  bool get canApprove => this == admin || this == instructor;
+
   bool get canSignOff => this == admin || this == techStaff;
+
+  /// The role's name as the PRD and the web app call it.
+  String get label => switch (this) {
+    admin => 'System Administrator',
+    techStaff => 'Technical Personnel',
+    custodian => 'Lab Custodian',
+    instructor => 'Instructor',
+    unknown => 'No role',
+  };
 }

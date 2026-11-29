@@ -19,16 +19,35 @@ import '../features/splash/presentation/controllers/app_ready_provider.dart';
 import '../features/splash/presentation/screens/splash_screen.dart';
 import 'locations.dart';
 
-/// Where signed-in users land: the first tab of the shell.
+/// Where instructors and admins land: the first tab of the shell.
 const homeLocation = '/approvals';
 
 const auditLocation = '/audit';
 
-String homeFor(UserRole role) =>
-    role == UserRole.custodian ? auditLocation : homeLocation;
+const alertsLocation = '/alerts';
 
-bool isAuditLocation(String location) =>
-    location == auditLocation || location.startsWith('$auditLocation/');
+/// The role's first tab (see `visibleTabs`): Approvals for those who
+/// approve, else Audit for those who audit, else Alerts, which every role
+/// has.
+String homeFor(UserRole role) => role.canApprove
+    ? homeLocation
+    : role.canAudit
+    ? auditLocation
+    : alertsLocation;
+
+bool _isUnder(String location, String root) =>
+    location == root || location.startsWith('$root/');
+
+bool isAuditLocation(String location) => _isUnder(location, auditLocation);
+
+/// False for a tab [role] doesn't have, or a screen inside one.
+bool canOpen(UserRole role, String location) {
+  if (isAuditLocation(location)) return role.canAudit;
+  if (_isUnder(location, homeLocation) || _isUnder(location, '/loans')) {
+    return role.canApprove;
+  }
+  return true;
+}
 
 /// Where to send the user for [location], or null to stay there.
 /// Everyone sees /splash until the app is [ready]. After that, signed-out
@@ -46,7 +65,8 @@ String? authRedirect({
   if (atLogin || location == '/' || location == '/splash') {
     return homeFor(role);
   }
-  if (!role.canAudit && isAuditLocation(location)) return homeFor(role);
+  // Also a push for a tab this role doesn't have.
+  if (!canOpen(role, location)) return homeFor(role);
   return null;
 }
 
@@ -127,7 +147,7 @@ StatefulShellRoute shellRoute({GlobalKey<NavigatorState>? rootNavigatorKey}) =>
           ],
         ),
         _tab(
-          '/alerts',
+          alertsLocation,
           const AlertsScreen(),
           routes: [
             GoRoute(

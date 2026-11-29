@@ -13,6 +13,7 @@ import 'package:tams_mobile/features/alerts/presentation/controllers/alerts_cont
 import 'package:tams_mobile/features/approvals/domain/entities/pending_approval.dart';
 import 'package:tams_mobile/features/approvals/presentation/controllers/approvals_controller.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user.dart';
+import 'package:tams_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:tams_mobile/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:tams_mobile/features/loans/domain/entities/loan_detail.dart';
 import 'package:tams_mobile/features/loans/domain/repositories/loans_repository.dart';
@@ -69,9 +70,13 @@ class _FakeSound implements NotificationSound {
   Future<void> play() async => plays++;
 }
 
+/// An instructor: approval pushes are for them, and they have every tab a
+/// push opens.
+const _user = User(email: 'a@b.c', token: 't', role: UserRole.instructor);
+
 class _SignedIn extends AuthController {
   @override
-  Future<User?> build() async => const User(email: 'a@b.c', token: 't');
+  Future<User?> build() async => _user;
 }
 
 class _SignedOut extends AuthController {
@@ -87,7 +92,7 @@ class _RestoredLater extends AuthController {
 
   void restore() {
     ref.read(authTokenProvider.notifier).set('t');
-    state = const AsyncData(User(email: 'a@b.c', token: 't'));
+    state = const AsyncData(_user);
   }
 }
 
@@ -109,8 +114,18 @@ class _Switchable extends AuthController {
   }
 }
 
-const _ana = User(email: 'ana@b.c', token: 't-ana', id: 'u-ana');
-const _ben = User(email: 'ben@b.c', token: 't-ben', id: 'u-ben');
+const _ana = User(
+  email: 'ana@b.c',
+  token: 't-ana',
+  id: 'u-ana',
+  role: UserRole.instructor,
+);
+const _ben = User(
+  email: 'ben@b.c',
+  token: 't-ben',
+  id: 'u-ben',
+  role: UserRole.instructor,
+);
 
 RemoteMessage _push(String type, {String? title = 'Title', String? body}) =>
     RemoteMessage(
@@ -345,12 +360,12 @@ void main() {
     });
 
     testWidgets('unknown type stays where it is', (tester) async {
-      final h = await _pump(tester, initialLocation: '/audit');
+      final h = await _pump(tester, initialLocation: '/loans');
 
       h.messaging.opened.add(_push('station.healthChanged'));
       await tester.pumpAndSettle();
 
-      expect(h.location, '/audit');
+      expect(h.location, '/loans');
       expect(h.container.read(pendingLocationProvider), isNull);
     });
 
