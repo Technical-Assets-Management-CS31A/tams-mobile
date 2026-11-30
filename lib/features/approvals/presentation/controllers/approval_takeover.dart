@@ -46,9 +46,6 @@ class ApprovalTakeover {
   /// Requests already opened, or opened from their push, this session.
   final _seen = <String>{};
 
-  /// The request on screen now, if any.
-  String? _showing;
-
   ProviderSubscription<Object?>? _approvals;
   ChangeNotifier? _router;
   AppLifecycleListener? _lifecycle;
@@ -73,24 +70,34 @@ class ApprovalTakeover {
     _lifecycle = AppLifecycleListener(onResume: _schedule);
   }
 
-  /// True while request [id] is on screen.
-  bool isShowing(String id) => _showing == id;
+  /// True while request [id] is on top of the screen.
+  bool isShowing(String id) => _onTop == id;
 
   /// The user is opening request [id] from its push, so it mustn't open a
   /// second time by itself.
   void markSeen(String id) => _seen.add(id);
 
   /// The screen for request [id] opened, however it was opened.
-  void shown(String id) {
-    _seen.add(id);
-    _showing = id;
-  }
+  void shown(String id) => _seen.add(id);
 
   /// The screen for request [id] closed: the next request waiting opens.
-  void closed(String id) {
-    if (_showing != id) return;
-    _showing = null;
-    _schedule();
+  void closed(String id) => _schedule();
+
+  /// The request whose screen is on top, if any. Read from the router, not
+  /// from the screen: a request pushed from its notification, or opened by
+  /// the pending location, is on top a frame before its screen is built.
+  /// A request left under one opened over it is on top again once that one
+  /// closes.
+  String? get _onTop {
+    final delegate = _ref.read(routerProvider).routerDelegate;
+    if (delegate.currentConfiguration.isEmpty) return null;
+    final top = delegate.state;
+    final path = top.uri.path;
+    if (path != approvalRequestRoot &&
+        !path.startsWith('$approvalRequestRoot/')) {
+      return null;
+    }
+    return top.pathParameters['sessionId'];
   }
 
   void _onUser(User? user) {
@@ -98,7 +105,9 @@ class ApprovalTakeover {
         ? user.id ?? user.email
         : null;
     if (id != _user) {
-      _seen.clear();
+      // A push tapped before the session was restored marked its request
+      // for whoever signs in, so only forget them when someone leaves.
+      if (_user != null) _seen.clear();
       _user = id;
     }
     if (id == null) {
@@ -126,12 +135,14 @@ class ApprovalTakeover {
   }
 
   void _openNext() {
-    if (_showing != null || _user == null || !appInForeground) return;
+    if (_user == null || !appInForeground) return;
     if (!_ref.read(appReadyProvider).hasValue) return;
     if (_ref.read(pendingLocationProvider) != null) return;
     final router = _ref.read(routerProvider);
     final at = router.routerDelegate.currentConfiguration.uri.path;
     if (at == '/login' || at == '/splash') return;
+    // One at a time: the next waits until this one closes.
+    if (_onTop != null) return;
 
     final list = _ref.read(approvalsControllerProvider).value;
     if (list == null) return;

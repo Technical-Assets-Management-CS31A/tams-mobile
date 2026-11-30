@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,8 @@ import 'package:tams_mobile/features/loans/presentation/controllers/loan_detail_
 import 'package:tams_mobile/features/notifications/data/notification_sound.dart';
 import 'package:tams_mobile/features/splash/presentation/controllers/app_ready_provider.dart';
 import 'package:tams_mobile/routing/app_router.dart';
+import 'package:tams_mobile/routing/locations.dart';
+import 'package:tams_mobile/routing/pending_location.dart';
 
 import '../../helpers/fake_alerts_repository.dart';
 import '../../helpers/fake_approvals_repository.dart';
@@ -30,6 +34,19 @@ class _Instructor extends AuthController {
   @override
   Future<User?> build() async =>
       const User(email: 'a@b.c', token: 't', role: UserRole.instructor);
+}
+
+/// An instructor whose saved session is read back once [restored] completes.
+class _RestoredLater extends AuthController {
+  _RestoredLater(this.restored);
+
+  final Future<void> restored;
+
+  @override
+  Future<User?> build() async {
+    await restored;
+    return const User(email: 'a@b.c', token: 't', role: UserRole.instructor);
+  }
 }
 
 class _Custodian extends AuthController {
@@ -156,6 +173,57 @@ void main() {
 
     await h.close(tester);
     expect(h.location, '/approvals');
+  });
+
+  testWidgets('a request whose push launched the app opens once, after the '
+      'splash and the session', (tester) async {
+    final restored = Completer<void>();
+    final ready = Completer<void>();
+    final approvals = FakeApprovalsRepository([approval('a')]);
+    final sound = _FakeSound();
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(
+          () => _RestoredLater(restored.future),
+        ),
+        authTokenProvider.overrideWith(SignedInToken.new),
+        appReadyProvider.overrideWith((ref) => ready.future),
+        approvalsRepositoryProvider.overrideWithValue(approvals),
+        alertsRepositoryProvider.overrideWithValue(FakeAlertsRepository()),
+        loansRepositoryProvider.overrideWithValue(FakeLoansRepository()),
+        notificationSoundProvider.overrideWithValue(sound),
+      ],
+    );
+    addTearDown(container.dispose);
+    final router = container.read(routerProvider);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    // What tapping its push does before the session is restored.
+    container.read(approvalTakeoverProvider)
+      ..start()
+      ..markSeen('a');
+    container
+        .read(pendingLocationProvider.notifier)
+        .set(approvalRequestLocation('a'));
+    // The session is restored and the list loads, still under the splash.
+    restored.complete();
+    await container.read(authControllerProvider.future);
+    await container.read(approvalsControllerProvider.future);
+
+    ready.complete();
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, '/approval-request/a');
+    expect(
+      find.byKey(const Key('request-approve'), skipOffstage: false),
+      findsOneWidget,
+      reason: 'not a second copy over it',
+    );
+    expect(sound.plays, 0, reason: 'the OS already played it');
   });
 
   testWidgets('a request already expired does not open', (tester) async {

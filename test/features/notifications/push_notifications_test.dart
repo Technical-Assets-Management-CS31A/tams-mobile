@@ -11,6 +11,7 @@ import 'package:tams_mobile/core/errors/failures.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
 import 'package:tams_mobile/features/alerts/presentation/controllers/alerts_controller.dart';
 import 'package:tams_mobile/features/approvals/domain/entities/pending_approval.dart';
+import 'package:tams_mobile/features/approvals/presentation/controllers/approval_takeover.dart';
 import 'package:tams_mobile/features/approvals/presentation/controllers/approvals_controller.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user_role.dart';
@@ -147,6 +148,30 @@ RemoteMessage _approvalPush(String sessionId) => RemoteMessage(
     body: 'Maria Santos wants to borrow Epson Projector (PRJ-0012)',
   ),
 );
+
+void _background(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}
+
+void _resume(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}
+
+/// Every request screen in the stack, including those under the top one.
+Finder _requestScreens() =>
+    find.byKey(const Key('request-approve'), skipOffstage: false);
 
 /// Loan details fail at once, so the screen settles without the network.
 class _NoLoans implements LoansRepository {
@@ -308,6 +333,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.location, '/alerts');
       expect(h.sound.plays, 0, reason: 'the OS already played it');
+    });
+
+    testWidgets('approval request opens the one tapped, not another one '
+        'waiting', (tester) async {
+      final h = await _pump(tester, initialLocation: '/alerts');
+      // Both arrived while the app was in the background, so neither has
+      // opened by itself.
+      _background(tester);
+      h.approvals.result = PendingApprovals(
+        items: [approval('s-1'), approval('s-2')],
+      );
+      h.container
+        ..invalidate(approvalsControllerProvider)
+        ..read(approvalTakeoverProvider).start();
+      await tester.pumpAndSettle();
+      expect(h.location, '/alerts');
+
+      _resume(tester);
+      h.messaging.opened.add(_approvalPush('s-2'));
+      await tester.pumpAndSettle();
+
+      expect(h.location, '/approval-request/s-2');
+      expect(_requestScreens(), findsOneWidget, reason: 'nothing stacked');
+      expect(h.sound.plays, 0);
+
+      await tester.tap(find.byKey(const Key('request-close')));
+      await tester.pumpAndSettle();
+      expect(h.location, '/approval-request/s-1', reason: 'its turn now');
+    });
+
+    testWidgets('approval request tapped while another is open opens over '
+        'it, and the one under it is back when it closes', (tester) async {
+      final h = await _pump(tester, initialLocation: '/alerts');
+      h.approvals.result = PendingApprovals(
+        items: [approval('s-1'), approval('s-2'), approval('s-3')],
+      );
+      h.container
+        ..invalidate(approvalsControllerProvider)
+        ..read(approvalTakeoverProvider).start();
+      await tester.pumpAndSettle();
+      expect(h.location, '/approval-request/s-1');
+
+      h.messaging.opened.add(_approvalPush('s-2'));
+      await tester.pumpAndSettle();
+      expect(h.location, '/approval-request/s-2');
+
+      await tester.tap(find.byKey(const Key('request-close')));
+      await tester.pumpAndSettle();
+      expect(h.location, '/approval-request/s-1', reason: 's-3 waits');
+      expect(_requestScreens(), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('request-close')));
+      await tester.pumpAndSettle();
+      expect(h.location, '/approval-request/s-3');
     });
 
     testWidgets('approval request that launched the app opens it once '
