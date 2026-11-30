@@ -58,41 +58,4 @@ class ApprovalsRemoteDataSource {
 
   Future<void> decline(String id) =>
       _dio.post<Object?>('/approvals/${Uri.encodeComponent(id)}/decline');
-
-  /// The largest page `GET /stations` returns.
-  static const _stationsPageSize = 100;
-
-  /// Ids of the rooms with an active room station, from `GET /stations`.
-  /// An approved item checks in at its destination room's station (the
-  /// second tap), which is how the system knows it reached the right room.
-  Future<Set<String>> roomsWithStation() async {
-    final rooms = <String>{};
-    var seen = 0;
-    for (var page = 1; ; page++) {
-      final res = await _dio.get<Object?>(
-        '/stations',
-        queryParameters: {
-          'type': 'ROOM_STATION',
-          'page': page,
-          'pageSize': _stationsPageSize,
-        },
-      );
-      final data = res.data;
-      if (data is! Map) throw const FormatException('Expected a page');
-      final items = data['items'];
-      if (items is! List) throw const FormatException('Expected items');
-      for (final s in items) {
-        if (s is! Map) continue;
-        final roomId = s['roomId'];
-        final status = s['status'];
-        if (roomId is String &&
-            (status is! String || status.toUpperCase() == 'ACTIVE')) {
-          rooms.add(roomId);
-        }
-      }
-      seen += items.length;
-      final total = data['total'];
-      if (items.isEmpty || total is! int || seen >= total) return rooms;
-    }
-  }
 }
