@@ -740,6 +740,84 @@ void main() {
       expect(h.tokens.unregistered, ['fid-1']);
     });
 
+    testWidgets('the ID FCM gives is saved for the next run', (tester) async {
+      final h = await _pump(tester);
+
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+
+      expect(
+        await const FlutterSecureStorage().read(key: 'push_installation_id'),
+        'fid-1',
+      );
+      expect(h.tokens.registered, hasLength(1));
+    });
+
+    testWidgets('after a restart, signing in sends the saved ID even though '
+        'FCM does not announce it again', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'push_installation_id': 'fid-1',
+      });
+      final h = await _pump(tester, auth: _Switchable.new);
+
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      expect(h.tokens.registered, [('fid-1', 'ANDROID')]);
+
+      await auth(h).logout();
+      await tester.pumpAndSettle();
+      expect(h.tokens.unregistered, ['fid-1']);
+
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+      expect(h.tokens.registered, [('fid-1', 'ANDROID'), ('fid-1', 'ANDROID')]);
+    });
+
+    testWidgets('after a restart, a session restored at launch sends the '
+        'saved ID once, even if FCM announces it too', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'push_installation_id': 'fid-1',
+      });
+      final h = await _pump(tester);
+      expect(h.tokens.registered, [('fid-1', 'ANDROID')]);
+
+      h.messaging.registered.add('fid-1');
+      await tester.pumpAndSettle();
+      expect(h.tokens.registered, hasLength(1));
+    });
+
+    testWidgets('after a restart, a new ID from FCM replaces the saved one', (
+      tester,
+    ) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'push_installation_id': 'fid-old',
+      });
+      final h = await _pump(tester);
+
+      h.messaging.registered.add('fid-new');
+      await tester.pumpAndSettle();
+
+      expect(h.tokens.registered.last, ('fid-new', 'ANDROID'));
+      expect(
+        await const FlutterSecureStorage().read(key: 'push_installation_id'),
+        'fid-new',
+      );
+    });
+
+    testWidgets('signing out right after a restart still removes the saved '
+        'ID', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'push_installation_id': 'fid-1',
+      });
+      final h = await _pump(tester, auth: _Switchable.new);
+      auth(h).signIn(_ana);
+      await tester.pumpAndSettle();
+
+      await auth(h).logout();
+
+      expect(h.tokens.unregistered, ['fid-1']);
+    });
+
     testWidgets('signing out twice still registers on the next sign-in', (
       tester,
     ) async {

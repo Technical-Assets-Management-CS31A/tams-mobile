@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/dio_client.dart';
 import '../../data/device_tokens_repository_impl.dart';
+import '../../data/push_id_storage.dart';
 import '../../domain/device_tokens_repository.dart';
 
 final deviceTokensRepositoryProvider = Provider<DeviceTokensRepository>(
@@ -20,19 +21,26 @@ String get devicePlatform =>
 /// reach it.
 ///
 /// The ID is sent on every sign-in and app start, and again when FCM gives
-/// a new one. A failed call changes nothing on screen: the next sign-in,
-/// session renewal, app start or new ID tries again.
+/// a new one. It is saved on the phone ([PushIdStorage]), so it is sent
+/// even when FCM doesn't announce it again after a restart. A failed call
+/// changes nothing on screen: the next sign-in, session renewal, app start
+/// or new ID tries again.
 class DeviceTokenSync {
-  DeviceTokenSync(this._ref);
+  DeviceTokenSync(this._ref) {
+    _loaded = _load();
+  }
 
   final Ref _ref;
 
   /// Signing out waits this long at most for the backend to drop the ID.
   static const unregisterTimeout = Duration(seconds: 3);
 
-  /// This install's push ID from FCM. Kept for the whole run, so the next
-  /// user to sign in on this phone gets it too.
+  /// This install's push ID from FCM. Kept across runs, so the next user to
+  /// sign in on this phone gets it too.
   String? _token;
+
+  /// Done once the ID saved by an earlier run, if any, is in [_token].
+  late final Future<void> _loaded;
 
   /// The signed-in user, or null.
   String? _user;
@@ -50,8 +58,17 @@ class DeviceTokenSync {
 
   DeviceTokensRepository get _repo => _ref.read(deviceTokensRepositoryProvider);
 
+  PushIdStorage get _storage => _ref.read(pushIdStorageProvider);
+
+  Future<void> _load() async {
+    final saved = await _storage.read();
+    // An ID FCM gave meanwhile is newer.
+    if (saved != null && saved.isNotEmpty) _token ??= saved;
+  }
+
   /// FCM registered this install, or gave it a new ID.
   void tokenChanged(String token) {
+    if (token != _token) unawaited(_storage.save(token));
     _token = token;
     unawaited(_send());
   }
@@ -79,26 +96,29 @@ class DeviceTokenSync {
   /// Call [signedOut] once the session is gone. Never throws, and gives up
   /// after [unregisterTimeout] so a slow network doesn't hold up signing out.
   Future<void> unregister() async {
-    final token = _token;
     final sending = _sending;
     signedOut();
     _signingOut = true;
-    if (token == null) return;
     try {
-      await _unregister(token, after: sending).timeout(unregisterTimeout);
+      await _unregisterSaved(after: sending).timeout(unregisterTimeout);
     } catch (e) {
       // The next sign-in on this phone moves the ID to that user.
       debugPrint('Could not stop push notifications for this phone: $e');
     }
   }
 
-  Future<void> _unregister(String token, {Future<void>? after}) async {
+  Future<void> _unregisterSaved({Future<void>? after}) async {
+    // Right after a restart the saved ID may still be loading.
+    await _loaded;
+    final token = _token;
+    if (token == null) return;
     // Its result doesn't matter: the unregister undoes it either way.
     await after;
     await _repo.unregister(token);
   }
 
   Future<void> _send() async {
+    await _loaded;
     final token = _token;
     final user = _user;
     if (token == null || user == null) return;
