@@ -147,6 +147,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Null until the session has loaded.
     final role = ref.watch(authControllerProvider.select((s) => s.value?.role));
     final visible = visibleTabs(role ?? UserRole.unknown);
+    // Other roles never get requests, so their list isn't loaded.
+    final pending = role?.canApprove ?? false
+        ? ref.watch(pendingApprovalCountProvider)
+        : 0;
     final selected = visible.indexOf(index);
     // The role changed (the profile screen loads it) and took this tab
     // with it. The router's redirect only runs on navigation, not when the
@@ -196,11 +200,16 @@ class _AppShellState extends ConsumerState<AppShell> {
                   initialLocation: visible[i] == index,
                 ),
                 destinations: [
-                  for (final tab in [for (final i in visible) shellTabs[i]])
+                  for (final i in visible)
                     NavigationDestination(
-                      icon: _badged(tab, tab.icon, unread),
-                      selectedIcon: _badged(tab, tab.selectedIcon, unread),
-                      label: tab.label,
+                      icon: _badged(i, shellTabs[i].icon, unread, pending),
+                      selectedIcon: _badged(
+                        i,
+                        shellTabs[i].selectedIcon,
+                        unread,
+                        pending,
+                      ),
+                      label: shellTabs[i].label,
                     ),
                 ],
               ),
@@ -208,13 +217,20 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  /// The Alerts icon carries the unread count.
-  static Widget _badged(ShellTab tab, IconData icon, int unread) =>
-      tab != alertsTab || unread == 0
-      ? Icon(icon)
-      : ShellNavBar.badge(
-          key: const Key('alerts-badge'),
-          label: unread > 99 ? '99+' : '$unread',
-          child: Icon(icon),
-        );
+  /// The Alerts icon carries the unread count, and the Approvals icon the
+  /// requests still waiting on a decision.
+  static Widget _badged(int branch, IconData icon, int unread, int pending) {
+    final (key, count) = switch (branch) {
+      _alerts => (const Key('alerts-badge'), unread),
+      _approvals => (const Key('approvals-badge'), pending),
+      _ => (null, 0),
+    };
+    return count == 0
+        ? Icon(icon)
+        : ShellNavBar.badge(
+            key: key,
+            label: count > 99 ? '99+' : '$count',
+            child: Icon(icon),
+          );
+  }
 }

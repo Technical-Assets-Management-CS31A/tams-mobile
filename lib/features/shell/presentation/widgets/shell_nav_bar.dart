@@ -81,7 +81,7 @@ class ShellNavBar extends StatelessWidget {
     );
   }
 
-  /// Unread count on a tab's icon, in the brand's error red.
+  /// A count on a tab's icon, in the brand's error red.
   static Widget badge({
     Key? key,
     required String label,

@@ -132,3 +132,29 @@ final approvalsControllerProvider =
     AsyncNotifierProvider<ApprovalsController, PendingApprovals>(
       ApprovalsController.new,
     );
+
+/// How many requests in Pending Approvals can still be decided, for the
+/// Approvals tab's badge. Zero until the list has loaded.
+///
+/// Approving, declining and reloading change the list, so this follows. A
+/// request that times out stays in the list, shown as expired, without the
+/// list changing, so this recounts itself when the next one runs out.
+final pendingApprovalCountProvider = Provider<int>((ref) {
+  final list = ref.watch(approvalsControllerProvider).value;
+  if (list == null) return 0;
+  final now = ref.watch(clockProvider)();
+  var count = 0;
+  DateTime? nextExpiry;
+  for (final r in list.items) {
+    if (r.isExpired(now)) continue;
+    count++;
+    if (nextExpiry == null || r.expiresAt.isBefore(nextExpiry)) {
+      nextExpiry = r.expiresAt;
+    }
+  }
+  if (nextExpiry != null) {
+    final timer = Timer(nextExpiry.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return count;
+});

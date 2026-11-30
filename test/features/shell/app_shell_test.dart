@@ -6,10 +6,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
+import 'package:tams_mobile/core/utils/clock.dart';
 import 'package:tams_mobile/core/widgets/confirm_sheet.dart';
 import 'package:tams_mobile/features/audit/data/datasources/audit_local_datasource.dart';
 import 'package:tams_mobile/features/audit/data/local/audit_database.dart';
 import 'package:tams_mobile/features/alerts/presentation/controllers/alerts_controller.dart';
+import 'package:tams_mobile/features/approvals/domain/entities/pending_approval.dart';
 import 'package:tams_mobile/features/approvals/presentation/controllers/approvals_controller.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user_role.dart';
@@ -67,6 +69,7 @@ Future<GoRouter> _pumpShell(
   AuditDatabase? database,
   FakeAuditRepository? server,
   FakeProfileRepository? profile,
+  FakeClock? clock,
   String initialLocation = homeLocation,
 }) async {
   final router = GoRouter(
@@ -89,6 +92,7 @@ Future<GoRouter> _pumpShell(
         ),
         authTokenProvider.overrideWith(SignedInToken.new),
         authControllerProvider.overrideWith(() => auth ?? _FakeAuth()),
+        if (clock != null) clockProvider.overrideWithValue(clock.call),
         profileRepositoryProvider.overrideWithValue(
           profile ?? FakeProfileRepository(),
         ),
@@ -405,6 +409,111 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(loans.detailCalls, ['a', 'a']);
+  });
+
+  group('Approvals badge', () {
+    final badge = find.byKey(const Key('approvals-badge'));
+
+    Finder count(String text) =>
+        find.descendant(of: badge, matching: find.text(text));
+
+    testWidgets('counts the requests still waiting, not the expired ones', (
+      tester,
+    ) async {
+      final clock = FakeClock();
+      final now = clock.current;
+      await _pumpShell(
+        tester,
+        clock: clock,
+        approvals: FakeApprovalsRepository([
+          approval(
+            'gone',
+            requestedAt: now.subtract(const Duration(seconds: 130)),
+            expiresAt: now.subtract(const Duration(seconds: 10)),
+          ),
+          approval('a', expiresAt: now.add(const Duration(seconds: 100))),
+          approval('b', expiresAt: now.add(const Duration(seconds: 110))),
+        ]),
+      );
+
+      expect(count('2'), findsOneWidget);
+    });
+
+    testWidgets('drops a request when it times out', (tester) async {
+      final clock = FakeClock();
+      final now = clock.current;
+      await _pumpShell(
+        tester,
+        clock: clock,
+        approvals: FakeApprovalsRepository([
+          approval('a', expiresAt: now.add(const Duration(seconds: 30))),
+          approval('b', expiresAt: now.add(const Duration(seconds: 110))),
+        ]),
+      );
+      expect(count('2'), findsOneWidget);
+
+      // Off the Approvals tab, so only the badge is counting down.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Alerts'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      clock.advance(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      expect(count('1'), findsOneWidget);
+
+      clock.advance(const Duration(seconds: 80));
+      await tester.pump(const Duration(seconds: 80));
+      await tester.pump();
+      expect(badge, findsNothing);
+    });
+
+    testWidgets('drops a request once it is approved or declined', (
+      tester,
+    ) async {
+      await _pumpShell(
+        tester,
+        approvals: FakeApprovalsRepository([
+          approval('a'),
+          approval('b'),
+          approval('c'),
+        ]),
+      );
+      expect(count('3'), findsOneWidget);
+      final approvals = ProviderScope.containerOf(
+        tester.element(find.byType(NavigationBar)),
+      ).read(approvalsControllerProvider.notifier);
+
+      await approvals.decline('a');
+      await tester.pumpAndSettle();
+      expect(count('2'), findsOneWidget);
+
+      await approvals.approve(
+        'b',
+        const ApprovalDecision(room: room301, classLength: Duration(hours: 2)),
+      );
+      await tester.pumpAndSettle();
+      expect(count('1'), findsOneWidget);
+    });
+
+    testWidgets('none, and no list loaded, for a role that cannot approve', (
+      tester,
+    ) async {
+      final approvals = FakeApprovalsRepository([approval('a')]);
+      await _pumpShell(
+        tester,
+        approvals: approvals,
+        auth: _FakeAuth(UserRole.custodian),
+        initialLocation: homeFor(UserRole.custodian),
+      );
+
+      expect(badge, findsNothing);
+      expect(approvals.pendingCalls, 0);
+    });
   });
 
   testWidgets('no badge when everything is read', (tester) async {
