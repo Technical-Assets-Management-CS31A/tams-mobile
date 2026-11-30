@@ -112,23 +112,38 @@ class PendingApproval {
   PendingApproval expiredAt(DateTime at) =>
       isExpired(at) ? this : _copy(expiresAt: at);
 
+  /// This request offering only the rooms in [ids]. The default room stays
+  /// pre-selected only if it is still offered (see [defaultRoom]).
+  PendingApproval onlyRooms(Set<String> ids) =>
+      roomOptions.every((r) => ids.contains(r.id))
+      ? this
+      : _copy(
+          roomOptions: [
+            for (final r in roomOptions)
+              if (ids.contains(r.id)) r,
+          ],
+        );
+
   // Copies every field. A new field must be added here too;
   // pending_approval_test.dart checks that none are dropped.
-  PendingApproval _copy({DateTime? requestedAt, DateTime? expiresAt}) =>
-      PendingApproval(
-        id: id,
-        studentName: studentName,
-        studentNumber: studentNumber,
-        sectionCode: sectionCode,
-        photoUrl: photoUrl,
-        items: items,
-        requestedAt: requestedAt ?? this.requestedAt,
-        expiresAt: expiresAt ?? this.expiresAt,
-        roomOptions: roomOptions,
-        defaultRoomId: defaultRoomId,
-        classLengthOptions: classLengthOptions,
-        defaultClassLength: defaultClassLength,
-      );
+  PendingApproval _copy({
+    DateTime? requestedAt,
+    DateTime? expiresAt,
+    List<Room>? roomOptions,
+  }) => PendingApproval(
+    id: id,
+    studentName: studentName,
+    studentNumber: studentNumber,
+    sectionCode: sectionCode,
+    photoUrl: photoUrl,
+    items: items,
+    requestedAt: requestedAt ?? this.requestedAt,
+    expiresAt: expiresAt ?? this.expiresAt,
+    roomOptions: roomOptions ?? this.roomOptions,
+    defaultRoomId: defaultRoomId,
+    classLengthOptions: classLengthOptions,
+    defaultClassLength: defaultClassLength,
+  );
 }
 
 /// Why staff froze my approval rights (PRD 4.1, F6): a loan I approved
@@ -239,6 +254,11 @@ class PendingApprovals {
   PendingApprovals shifted(Duration offset) => offset == Duration.zero
       ? this
       : _withItems([for (final r in items) r.shifted(offset)]);
+
+  /// Every request offering only the rooms in [ids]; see
+  /// [PendingApproval.onlyRooms].
+  PendingApprovals onlyRooms(Set<String> ids) =>
+      _withItems([for (final r in items) r.onlyRooms(ids)]);
 }
 
 /// What the instructor chose when approving a request.

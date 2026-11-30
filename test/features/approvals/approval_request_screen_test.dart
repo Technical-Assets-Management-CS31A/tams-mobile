@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tams_mobile/core/errors/failures.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
 import 'package:tams_mobile/core/utils/clock.dart';
 import 'package:tams_mobile/features/approvals/domain/entities/pending_approval.dart';
@@ -138,6 +139,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.approved.single.$2.room, avr);
+  });
+
+  testWidgets('offers only the rooms with a check-in station', (tester) async {
+    // The default room, Room 301, has no station.
+    final repo = await _pump(
+      tester,
+      repo: FakeApprovalsRepository([approval('a')])..stationRooms = {avr.id},
+    );
+    expect(find.text('Pick a room'), findsOneWidget);
+    expect(_enabled(tester, _approve), isFalse);
+
+    await tester.ensureVisible(find.byKey(const Key('request-room')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('request-room')));
+    await tester.pumpAndSettle();
+    expect(find.text('Room 301 (RM301)'), findsNothing);
+    await tester.tap(find.text('Audio-Visual Room (AVR)').last);
+    await tester.pumpAndSettle();
+    await tester.tap(_approve);
+    await tester.pumpAndSettle();
+
+    expect(repo.approved.single.$2.room, avr);
+  });
+
+  testWidgets('says so when no room has a station', (tester) async {
+    await _pump(
+      tester,
+      repo: FakeApprovalsRepository([approval('a')])..stationRooms = {},
+    );
+    expect(
+      find.text('No room has a check-in station yet. Ask staff to set one up.'),
+      findsOneWidget,
+    );
+    expect(_enabled(tester, _approve), isFalse);
+  });
+
+  testWidgets('offers every room when the stations cannot be listed', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      repo: FakeApprovalsRepository([approval('a')])
+        ..stationsError = const Failure('Forbidden'),
+    );
+    expect(find.text('Room 301 (RM301)'), findsOneWidget);
+    expect(_enabled(tester, _approve), isTrue);
   });
 
   testWidgets('Decline asks first, then declines and closes', (tester) async {

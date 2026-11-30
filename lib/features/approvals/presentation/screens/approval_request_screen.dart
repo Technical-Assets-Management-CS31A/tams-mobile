@@ -115,6 +115,11 @@ class _ApprovalRequestScreenState extends ConsumerState<ApprovalRequestScreen> {
         .firstOrNull;
     if (found != null) {
       _last = found;
+      // A reload can drop a room, e.g. once the rooms with a station are
+      // known; the picker can't keep a room it no longer offers.
+      if (_room case final room? when !found.roomOptions.contains(room)) {
+        _room = null;
+      }
       _room ??= found.defaultRoom;
       _classLength ??= found.defaultClassLength;
     }
@@ -363,7 +368,7 @@ class _RequestBody extends StatelessWidget {
                 const _Label('Destination room'),
                 if (rooms.isEmpty)
                   Text(
-                    'No rooms are set up yet. Ask staff to add one.',
+                    'No room has a check-in station yet. Ask staff to set one up.',
                     style: brandText(14, color: BrandColors.error),
                   )
                 else

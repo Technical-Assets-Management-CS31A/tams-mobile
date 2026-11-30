@@ -128,7 +128,7 @@ class _ApproveSheetState extends State<ApproveSheet> {
           const SizedBox(height: 24),
           if (rooms.isEmpty)
             Text(
-              'No rooms are set up yet. Ask staff to add one.',
+              'No room has a check-in station yet. Ask staff to set one up.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.error,
               ),

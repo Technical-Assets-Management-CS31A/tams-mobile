@@ -8,6 +8,10 @@ abstract interface class ApprovalsRepository {
   Future<void> approve(String id, ApprovalDecision decision);
 
   Future<void> decline(String id);
+
+  /// Ids of the rooms with a room station, where an approved item checks
+  /// in. Throws a [Failure] if they can't be fetched.
+  Future<Set<String>> roomsWithStation();
 }
 
 /// A failed approve or decline. [requestGone] means the request can't be
