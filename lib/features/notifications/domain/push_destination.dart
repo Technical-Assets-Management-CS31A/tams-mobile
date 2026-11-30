@@ -14,8 +14,10 @@ const noticePushType = 'notice';
 /// (PRD 7.3); the backend sends the same event as a push when the app isn't
 /// in the foreground. Tabs follow the screens in PRD 6.6.
 const pushDestinations = <String, String>{
-  // Pending Approvals: approve or decline a student's borrow request.
-  'approval.requested': '/approvals',
+  // Pending Approvals: approve or decline a student's borrow request. A
+  // push that names its request opens that one instead; see
+  // [locationForPush].
+  approvalPushType: '/approvals',
 
   // My Loans: live loan status and the freeze banner.
   'loan.created': '/loans',
@@ -33,16 +35,32 @@ const pushDestinations = <String, String>{
   'LOAN_OVERDUE': '/alerts',
 };
 
+/// The `type` of a borrow request push (tams-backend `ApprovalPush`). Its
+/// `sessionId` is the request to approve or decline.
+const approvalPushType = 'approval.requested';
+
 /// Where tapping a push with this [data] payload should take the user, or
 /// null when the type is missing or unknown (the app just opens normally).
-/// A notice about a loan opens the loan, on top of Alerts.
+/// A notice about a loan opens the loan, on top of Alerts. A borrow request
+/// opens over the whole screen, ready to approve or decline.
 String? locationForPush(Map<String, dynamic> data) {
   final type = pushType(data);
   if (type == null) return null;
   if (type == noticePushType) {
     if (noticeLoanId(data) case final loanId?) return alertLoanLocation(loanId);
   }
+  if (approvalSessionId(data) case final id?) {
+    return approvalRequestLocation(id);
+  }
   return pushDestinations[type];
+}
+
+/// The borrow request an approval push is for, or null for other pushes.
+String? approvalSessionId(Map<String, dynamic> data) {
+  final id = data['sessionId'];
+  return pushType(data) == approvalPushType && id is String && id.isNotEmpty
+      ? id
+      : null;
 }
 
 /// The trimmed `type` of a push, or null if it has none.

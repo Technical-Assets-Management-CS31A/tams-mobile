@@ -40,7 +40,8 @@ const liveEvents = [
 /// a warning on Alerts and My Loans, within a second.
 ///
 /// Only reloads data; pushes are what the user sees and taps
-/// ([PushNotifications]), so an event never shows twice. In the
+/// ([PushNotifications]), so an event never shows twice. A new request in
+/// the reloaded list opens over the whole screen (`ApprovalTakeover`). In the
 /// background the OS drops the socket and pushes take over (PRD 6.4).
 class LiveUpdates {
   LiveUpdates(this._ref);

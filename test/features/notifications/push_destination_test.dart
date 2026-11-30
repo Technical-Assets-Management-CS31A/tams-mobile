@@ -6,6 +6,24 @@ void main() {
     expect(locationForPush({'type': 'approval.requested'}), '/approvals');
   });
 
+  test('an approval request that names its session opens that request', () {
+    final data = {'type': 'approval.requested', 'sessionId': 's 1'};
+    expect(locationForPush(data), '/approval-request/s%201');
+    expect(approvalSessionId(data), 's 1');
+  });
+
+  test('only approval requests name a session to open', () {
+    expect(approvalSessionId({'type': 'notice', 'sessionId': 's-1'}), isNull);
+    expect(
+      approvalSessionId({'type': 'approval.requested', 'sessionId': ''}),
+      isNull,
+    );
+    expect(
+      locationForPush({'type': 'approval.requested', 'sessionId': ''}),
+      '/approvals',
+    );
+  });
+
   test('loan and freeze events open My Loans', () {
     for (final type in [
       'loan.created',

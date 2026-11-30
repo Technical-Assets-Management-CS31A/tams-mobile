@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Student's photo, or their initials when there is no photo or it fails
 /// to load.

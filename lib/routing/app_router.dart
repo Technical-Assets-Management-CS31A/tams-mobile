@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/alerts/presentation/screens/alerts_screen.dart';
+import '../features/approvals/presentation/screens/approval_request_screen.dart';
 import '../features/approvals/presentation/screens/approvals_screen.dart';
 import '../features/audit/presentation/screens/audit_screen.dart';
 import '../features/audit/presentation/screens/audit_summary_screen.dart';
@@ -50,7 +51,9 @@ bool isAuditLocation(String location) => _isUnder(location, auditLocation);
 /// False for a tab [role] doesn't have, or a screen inside one.
 bool canOpen(UserRole role, String location) {
   if (isAuditLocation(location)) return role.canAudit;
-  if (_isUnder(location, homeLocation) || _isUnder(location, '/loans')) {
+  if (_isUnder(location, homeLocation) ||
+      _isUnder(location, approvalRequestRoot) ||
+      _isUnder(location, '/loans')) {
     return role.canApprove;
   }
   return true;
@@ -133,6 +136,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       shellRoute(rootNavigatorKey: rootNavigatorKey),
       profileRoute,
+      approvalRequestRoute,
     ],
   );
 });
@@ -212,6 +216,23 @@ StatefulShellRoute shellRoute({GlobalKey<NavigatorState>? rootNavigatorKey}) =>
 final profileRoute = GoRoute(
   path: profileLocation,
   builder: (_, _) => const ProfileScreen(),
+);
+
+/// A borrow request over the whole screen, tabs and all. It slides up like
+/// an incoming call, since it interrupts whatever the user was doing.
+final approvalRequestRoute = GoRoute(
+  path: '$approvalRequestRoot/:sessionId',
+  pageBuilder: (_, state) => CustomTransitionPage(
+    key: state.pageKey,
+    child: ApprovalRequestScreen(sessionId: state.pathParameters['sessionId']!),
+    transitionsBuilder: (_, animation, _, child) => SlideTransition(
+      position: Tween(
+        begin: const Offset(0, 1),
+        end: Offset.zero,
+      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+  ),
 );
 
 StatefulShellBranch _tab(

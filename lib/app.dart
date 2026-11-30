@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/network/token_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'features/approvals/presentation/controllers/approval_takeover.dart';
 import 'features/approvals/presentation/controllers/approvals_controller.dart';
 import 'features/loans/presentation/controllers/loan_detail_provider.dart';
 import 'features/notifications/presentation/controllers/live_updates.dart';
@@ -24,6 +25,8 @@ class _AppState extends ConsumerState<App> {
     // sign-out.
     ref.read(pushNotificationsProvider).start();
     ref.read(liveUpdatesProvider).start();
+    // Opens each new borrow request over the whole screen.
+    ref.read(approvalTakeoverProvider).start();
     // Empty the per-user lists at sign-out. Their screens may sit on a
     // hidden tab, where Riverpod pauses the provider until it's read again;
     // without this read, the next user would see the previous one's list

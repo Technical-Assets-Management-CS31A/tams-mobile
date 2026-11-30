@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,6 +135,19 @@ RemoteMessage _push(String type, {String? title = 'Title', String? body}) =>
           : RemoteNotification(title: title, body: body),
     );
 
+/// A borrow request push as tams-backend `FcmApprovalPushSender` sends it.
+RemoteMessage _approvalPush(String sessionId) => RemoteMessage(
+  data: {
+    'type': 'approval.requested',
+    'sessionId': sessionId,
+    'payload': '{"type":"approval.requested","sessionId":"$sessionId"}',
+  },
+  notification: const RemoteNotification(
+    title: 'Approval request',
+    body: 'Maria Santos wants to borrow Epson Projector (PRJ-0012)',
+  ),
+);
+
 /// Loan details fail at once, so the screen settles without the network.
 class _NoLoans implements LoansRepository {
   final detailCalls = <String>[];
@@ -189,7 +202,8 @@ class _Harness {
   final FakeDeviceTokensRepository tokens;
   final _FakeSound sound;
 
-  String get location => router.routerDelegate.currentConfiguration.uri.path;
+  /// The screen on top, including one pushed over the tabs.
+  String get location => router.state.uri.path;
 }
 
 Future<_Harness> _pump(
@@ -210,7 +224,10 @@ Future<_Harness> _pump(
   final router = GoRouter(
     navigatorKey: rootKey,
     initialLocation: initialLocation,
-    routes: [shellRoute(rootNavigatorKey: rootKey)],
+    routes: [
+      shellRoute(rootNavigatorKey: rootKey),
+      approvalRequestRoute,
+    ],
   );
   addTearDown(router.dispose);
 
@@ -271,6 +288,39 @@ void main() {
 
       expect(h.location, '/approvals');
       expect(find.text('No pending approvals'), findsOneWidget);
+    });
+
+    testWidgets('approval request with its session opens it over the whole '
+        'screen, and closing returns to where the user was', (tester) async {
+      final h = await _pump(tester, initialLocation: '/alerts');
+      h.approvals.result = PendingApprovals(items: [approval('s-1')]);
+
+      h.messaging.opened.add(_approvalPush('s-1'));
+      await tester.pumpAndSettle();
+
+      expect(h.location, '/approval-request/s-1');
+      expect(find.byType(NavigationBar), findsNothing, reason: 'full screen');
+      expect(find.text('Maria Santos'), findsOneWidget);
+      expect(find.byKey(const Key('request-approve')), findsOneWidget);
+      expect(find.byKey(const Key('request-decline')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('request-close')));
+      await tester.pumpAndSettle();
+      expect(h.location, '/alerts');
+      expect(h.sound.plays, 0, reason: 'the OS already played it');
+    });
+
+    testWidgets('approval request that launched the app opens it once '
+        'signed in', (tester) async {
+      final h = await _pump(
+        tester,
+        auth: _RestoredLater.new,
+        initialMessage: _approvalPush('s-1'),
+      );
+      expect(
+        h.container.read(pendingLocationProvider),
+        '/approval-request/s-1',
+      );
     });
 
     testWidgets('overdue loan opens Alerts', (tester) async {
@@ -439,15 +489,26 @@ void main() {
       final h = await _pump(tester);
       expect(h.sound.plays, 0);
 
-      h.messaging.foreground.add(
-        _push('approval.requested', title: 'New borrow request'),
-      );
+      h.messaging.foreground.add(_push('LOAN_OVERDUE', title: 'Loan overdue'));
       await _showSnackBar(tester);
       expect(h.sound.plays, 1);
 
       h.messaging.foreground.add(_notice());
       await _showSnackBar(tester);
       expect(h.sound.plays, 2);
+    });
+
+    testWidgets('an approval request shows no banner and no sound: it opens '
+        'over the whole screen instead', (tester) async {
+      final h = await _pump(tester);
+      h.approvals.result = PendingApprovals(items: [approval('s-1')]);
+
+      h.messaging.foreground.add(_approvalPush('s-1'));
+      await _showSnackBar(tester);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(h.sound.plays, 0);
+      expect(h.approvals.pendingCalls, 2, reason: 'the reload opens it');
     });
 
     testWidgets('a new approval request reloads Pending Approvals', (

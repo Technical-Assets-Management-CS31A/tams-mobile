@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Under this much time left the countdown turns red.
 const urgentTimeLeft = Duration(seconds: 30);
