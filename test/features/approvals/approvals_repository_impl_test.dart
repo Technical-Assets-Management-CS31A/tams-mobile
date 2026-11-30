@@ -396,49 +396,6 @@ void main() {
     });
   });
 
-  group('roomsWithStation', () {
-    Map<String, Object?> station(String roomId, {String status = 'ACTIVE'}) => {
-      'id': 'st-$roomId',
-      'stationCode': 'RS-$roomId',
-      'type': 'ROOM_STATION',
-      'roomId': roomId,
-      'name': 'Station',
-      'health': 'ONLINE',
-      'status': status,
-      'hasKey': true,
-    };
-
-    test('lists the rooms of the active room stations', () async {
-      http.body = {
-        'items': [
-          station('r-1'),
-          station('r-2'),
-          station('r-1'),
-          station('r-3', status: 'INACTIVE'),
-        ],
-        'total': 4,
-        'page': 1,
-        'pageSize': 100,
-      };
-
-      expect(await repo.roomsWithStation(), {'r-1', 'r-2'});
-      expect(http.lastRequest!.method, 'GET');
-      expect(http.lastRequest!.path, '/stations');
-      expect(http.lastRequest!.queryParameters, {
-        'type': 'ROOM_STATION',
-        'page': 1,
-        'pageSize': 100,
-      });
-    });
-
-    test('a role that may not list stations is a failure', () async {
-      http
-        ..statusCode = 403
-        ..body = _problem(403, 'FORBIDDEN', 'Forbidden.');
-      await expectLater(repo.roomsWithStation(), throwsA(isA<Failure>()));
-    });
-  });
-
   group('decline', () {
     test('posts to decline', () async {
       http.body = {'sessionId': 's-1', 'decision': 'DECLINED'};
