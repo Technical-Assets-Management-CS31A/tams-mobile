@@ -22,6 +22,17 @@ class ApprovalsRepositoryImpl implements ApprovalsRepository {
   }
 
   @override
+  Future<Set<String>> roomsWithStation() async {
+    try {
+      return await _remote.roomsWithStation();
+    } on DioException catch (e) {
+      throw Failure.fromDio(e);
+    } on FormatException {
+      throw Failure.unexpected;
+    }
+  }
+
+  @override
   Future<void> approve(String id, ApprovalDecision decision) =>
       _decide(() => _remote.approve(id, decision));
 

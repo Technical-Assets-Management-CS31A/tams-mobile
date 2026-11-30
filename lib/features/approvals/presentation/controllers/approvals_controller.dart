@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/dio_client.dart';
@@ -18,6 +19,55 @@ final approvalsRepositoryProvider = Provider<ApprovalsRepository>(
     ),
   ),
 );
+
+/// The rooms with a room station, the only rooms an approved item can be
+/// sent to: it checks in at that room's station (the second tap), which is
+/// how the system knows it reached the right room. From `GET /stations`,
+/// fetched at most once every [maxAge], since the list polls every few
+/// seconds and stations rarely change.
+class StationRooms {
+  StationRooms(this._repo, this._clock);
+
+  static const maxAge = Duration(minutes: 1);
+
+  final ApprovalsRepository _repo;
+  final Clock _clock;
+
+  Future<Set<String>?>? _rooms;
+  DateTime? _fetchedAt;
+
+  /// Ids of the rooms with a station, or null if they couldn't be fetched
+  /// (e.g. no network, or the server won't list stations for this role).
+  /// Never throws.
+  Future<Set<String>?> get() {
+    final now = _clock();
+    final at = _fetchedAt;
+    if (_rooms case final rooms?
+        when at != null && now.difference(at) < maxAge) {
+      return rooms;
+    }
+    _fetchedAt = now;
+    return _rooms = _fetch();
+  }
+
+  Future<Set<String>?> _fetch() async {
+    try {
+      return await _repo.roomsWithStation();
+    } catch (e) {
+      debugPrint('Could not list the rooms with a station: $e');
+      return null;
+    }
+  }
+}
+
+/// Fetched again for each session.
+final stationRoomsProvider = Provider<StationRooms>((ref) {
+  ref.watch(authTokenProvider.select((t) => t != null));
+  return StationRooms(
+    ref.watch(approvalsRepositoryProvider),
+    ref.watch(clockProvider),
+  );
+});
 
 /// Requests waiting for my decision, oldest first, from
 /// `GET /approvals/pending`.
@@ -69,11 +119,16 @@ class ApprovalsController extends AsyncNotifier<PendingApprovals> {
   /// marked expired) are done again on what it returns.
   Future<PendingApprovals> _load(ApprovalsRepository repo) async {
     final clock = ref.read(clockProvider);
+    // At the same time as the list. Never throws.
+    final stationRooms = ref.read(stationRoomsProvider).get();
     final changes = <_Change>[];
     _changesDuringLoad.add(changes);
-    final PendingApprovals fresh;
+    PendingApprovals fresh;
     try {
       fresh = await repo.pending();
+      // Unknown: every room the server offers stays, so approving still
+      // works; the server checks the room either way.
+      if (await stationRooms case final rooms?) fresh = fresh.onlyRooms(rooms);
     } finally {
       _changesDuringLoad.remove(changes);
     }

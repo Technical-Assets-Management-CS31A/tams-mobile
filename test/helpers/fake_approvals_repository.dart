@@ -63,9 +63,24 @@ class FakeApprovalsRepository implements ApprovalsRepository {
   /// [approve] / [decline] wait for this when set, to keep one in flight.
   Future<void>? decisionGate;
 
+  /// What [roomsWithStation] returns: by default every room [approval]
+  /// offers has a station.
+  Set<String> stationRooms = {room301.id, avr.id};
+
+  /// Thrown by [roomsWithStation] when set.
+  Object? stationsError;
+
   int pendingCalls = 0;
+  int stationCalls = 0;
   final approved = <(String, ApprovalDecision)>[];
   final declined = <String>[];
+
+  @override
+  Future<Set<String>> roomsWithStation() async {
+    stationCalls++;
+    if (stationsError case final e?) throw e;
+    return stationRooms;
+  }
 
   @override
   Future<PendingApprovals> pending() async {
