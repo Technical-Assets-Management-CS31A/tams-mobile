@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../routing/app_router.dart';
 import '../../../../routing/pending_location.dart';
 import '../../../alerts/presentation/controllers/alerts_controller.dart';
+import '../../../approvals/presentation/controllers/approval_takeover.dart';
 import '../../../approvals/presentation/controllers/approvals_controller.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../loans/presentation/controllers/loan_detail_provider.dart';
@@ -28,9 +29,11 @@ const foregroundPushDuration = Duration(seconds: 10);
 
 /// Handles Firebase Cloud Messaging while the app runs:
 /// - tapping a notification (app in background or terminated) opens the
-///   screen for its type, after the splash and sign-in if needed;
+///   screen for its type, after the splash and sign-in if needed; a borrow
+///   request opens over the whole screen, ready to approve or decline;
 /// - a push that arrives in the foreground shows as a snackbar with "View",
-///   with the phone's notification sound;
+///   with the phone's notification sound, except a borrow request, which
+///   [ApprovalTakeover] opens over the whole screen;
 /// - once signed in, asks for notification permission, registers with FCM
 ///   and sends the push ID to the backend ([DeviceTokenSync]).
 class PushNotifications {
@@ -81,12 +84,14 @@ class PushNotifications {
   }
 
   /// Opens [location] now if the user can see it, otherwise once the splash
-  /// is done and they've signed in.
-  void open(String location) {
+  /// is done and they've signed in. [push] puts it on top of the screen
+  /// that is open, so back returns there.
+  void open(String location, {bool push = false}) {
     final ready = _ref.read(appReadyProvider).hasValue;
     final signedIn = _ref.read(authControllerProvider).value != null;
     if (ready && signedIn) {
-      _ref.read(routerProvider).go(location);
+      final router = _ref.read(routerProvider);
+      push ? unawaited(router.push<void>(location)) : router.go(location);
     } else {
       _ref.read(pendingLocationProvider.notifier).set(location);
     }
@@ -104,7 +109,17 @@ class PushNotifications {
   /// tapping it in Alerts would be.
   void _view(RemoteMessage message, String? location) {
     if (noticeId(message.data) case final id?) _markReadWhenSignedIn(id);
-    if (location != null) open(location);
+    if (location == null) return;
+    if (approvalSessionId(message.data) case final id?) {
+      // A borrow request covers the whole screen, over whatever was open.
+      // It may already be there: it opens by itself when the app is back.
+      final takeover = _ref.read(approvalTakeoverProvider);
+      if (takeover.isShowing(id)) return;
+      takeover.markSeen(id);
+      open(location, push: true);
+      return;
+    }
+    open(location);
   }
 
   /// Marking read needs the session's token, which isn't restored yet on a
@@ -154,6 +169,13 @@ class PushNotifications {
 
   void _showInApp(RemoteMessage message) {
     _refreshData(message);
+    // The reload above opens the request over the whole screen, with the
+    // sound ([ApprovalTakeover]); a banner too would say it twice.
+    final user = _ref.read(authControllerProvider).value;
+    if (pushType(message.data) == approvalPushType &&
+        (user?.role.canApprove ?? false)) {
+      return;
+    }
     final messenger = _ref.read(scaffoldMessengerKeyProvider).currentState;
     final title = message.notification?.title;
     final body = message.notification?.body;

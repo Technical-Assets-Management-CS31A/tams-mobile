@@ -181,5 +181,21 @@ void main() {
         '/login',
       );
     });
+
+    test('only roles that approve can open a borrow request', () {
+      final location = approvalRequestLocation('s-1');
+      for (final role in UserRole.values) {
+        expect(
+          authRedirect(
+            ready: true,
+            loggedIn: true,
+            location: location,
+            role: role,
+          ),
+          role.canApprove ? isNull : homeFor(role),
+          reason: '$role',
+        );
+      }
+    });
   });
 }

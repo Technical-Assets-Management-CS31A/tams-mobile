@@ -1,3 +1,12 @@
+/// Where [approvalRequestLocation]s live.
+const approvalRequestRoot = '/approval-request';
+
+/// Borrow request [sessionId] over the whole screen, to approve or decline
+/// it (FR-2.2). Opened by itself when a request arrives, or from its push;
+/// back returns to the screen underneath.
+String approvalRequestLocation(String sessionId) =>
+    '$approvalRequestRoot/${Uri.encodeComponent(sessionId)}';
+
 /// Loan [loanId], opened from Alerts: it sits on top of the Alerts tab, so
 /// back returns there, even when it was opened from a push.
 String alertLoanLocation(String loanId) =>
