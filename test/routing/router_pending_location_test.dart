@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
 import 'package:tams_mobile/features/alerts/presentation/controllers/alerts_controller.dart';
+import 'package:tams_mobile/features/approvals/presentation/controllers/approvals_controller.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user.dart';
 import 'package:tams_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:tams_mobile/features/auth/presentation/controllers/auth_controller.dart';
@@ -14,6 +15,7 @@ import 'package:tams_mobile/routing/app_router.dart';
 import 'package:tams_mobile/routing/pending_location.dart';
 
 import '../helpers/fake_alerts_repository.dart';
+import '../helpers/fake_approvals_repository.dart';
 
 class _SignedIn extends AuthController {
   _SignedIn(this.role);
@@ -38,6 +40,8 @@ Future<(ProviderContainer, GoRouter)> _coldStart(
       authTokenProvider.overrideWith(SignedInToken.new),
       appReadyProvider.overrideWith((ref) => ready.future),
       alertsRepositoryProvider.overrideWithValue(FakeAlertsRepository()),
+      // The Approvals tab's badge loads the list on every tab.
+      approvalsRepositoryProvider.overrideWithValue(FakeApprovalsRepository()),
     ],
   );
   addTearDown(container.dispose);

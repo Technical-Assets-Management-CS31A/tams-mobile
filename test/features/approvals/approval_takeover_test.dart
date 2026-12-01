@@ -19,6 +19,7 @@ import 'package:tams_mobile/routing/app_router.dart';
 import 'package:tams_mobile/routing/locations.dart';
 import 'package:tams_mobile/routing/pending_location.dart';
 
+import '../../helpers/disposing_provider_scope.dart';
 import '../../helpers/fake_alerts_repository.dart';
 import '../../helpers/fake_approvals_repository.dart';
 import '../../helpers/fake_loans_repository.dart';
@@ -115,7 +116,7 @@ Future<_Harness> _pump(
   await container.read(authControllerProvider.future);
 
   await tester.pumpWidget(
-    UncontrolledProviderScope(
+    DisposingProviderScope(
       container: container,
       child: MaterialApp.router(routerConfig: router),
     ),
@@ -197,7 +198,7 @@ void main() {
     addTearDown(container.dispose);
     final router = container.read(routerProvider);
     await tester.pumpWidget(
-      UncontrolledProviderScope(
+      DisposingProviderScope(
         container: container,
         child: MaterialApp.router(routerConfig: router),
       ),
