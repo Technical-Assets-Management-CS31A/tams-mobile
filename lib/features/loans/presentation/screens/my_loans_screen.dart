@@ -9,11 +9,14 @@ import '../../../../core/utils/clock.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../../routing/locations.dart';
+import '../../../approvals/domain/entities/awaiting_confirm.dart';
 import '../../../approvals/domain/entities/pending_approval.dart';
 import '../../../approvals/presentation/controllers/approvals_controller.dart';
+import '../../../approvals/presentation/controllers/awaiting_confirm_controller.dart';
 import '../../../approvals/presentation/widgets/freeze_banner.dart';
 import '../../domain/entities/loan_detail.dart';
 import '../controllers/loan_detail_provider.dart';
+import '../widgets/awaiting_confirm_card.dart';
 import '../widgets/loan_card.dart';
 import '../widgets/loan_card_skeleton.dart';
 
@@ -22,6 +25,9 @@ import '../widgets/loan_card_skeleton.dart';
 /// countdown to when it is due back, grace included. Overdue and other
 /// urgent loans come first, then the soonest due. The freeze banner shows
 /// here too while my approvals are frozen, and History lists past loans.
+///
+/// Requests I approved that the student hasn't confirmed yet come before the
+/// loans, as "Ongoing".
 ///
 /// Not polled: live events (a new loan, a check-in at the room, a warning),
 /// loan pushes and resuming the app reload it, and so does reconnecting to
@@ -66,7 +72,13 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(myLoansProvider);
     final now = ref.watch(clockProvider)();
-    _tick(state.value?.items.isNotEmpty ?? false);
+    final ongoing = ongoingRequests(
+      ref.watch(awaitingConfirmProvider),
+      state.value?.items ?? const [],
+      now,
+    );
+    // Also takes an ongoing request off once it's stale.
+    _tick(ongoing.isNotEmpty || (state.value?.items.isNotEmpty ?? false));
     // The freezes come with Pending Approvals (`GET /approvals/pending`).
     final approvals = ref.watch(approvalsControllerProvider).value;
 
@@ -100,7 +112,7 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
               ],
             ),
           ),
-          Expanded(child: _body(state, now)),
+          Expanded(child: _body(state, ongoing, now)),
         ],
       ),
     );
@@ -119,12 +131,16 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
     ];
   }
 
-  Widget _body(AsyncValue<LoansPage> state, DateTime now) {
+  Widget _body(
+    AsyncValue<LoansPage> state,
+    List<AwaitingConfirm> ongoing,
+    DateTime now,
+  ) {
     return switch (state) {
       AsyncValue(:final value?) => RefreshIndicator(
         color: BrandColors.primary,
         onRefresh: _reload,
-        child: value.items.isEmpty
+        child: value.items.isEmpty && ongoing.isEmpty
             ? const _FillScrollable(
                 child: EmptyState(
                   icon: Icons.inventory_2_outlined,
@@ -134,7 +150,7 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
                       'here with a countdown to when they are due back.',
                 ),
               )
-            : _list(value, now),
+            : _list(value, ongoing, now),
       ),
       // A retry keeps the old error while it reloads: show the skeleton.
       AsyncValue(:final error?, isLoading: false) => RefreshIndicator(
@@ -156,15 +172,23 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
     };
   }
 
-  Widget _list(LoansPage page, DateTime now) {
+  Widget _list(LoansPage page, List<AwaitingConfirm> ongoing, DateTime now) {
     final loans = sortForMyLoans(page.items, now);
     final hidden = page.total - loans.length;
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      itemCount: loans.length + (hidden > 0 ? 1 : 0),
+      itemCount: ongoing.length + loans.length + (hidden > 0 ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, i) {
+      itemBuilder: (context, index) {
+        if (index < ongoing.length) {
+          final request = ongoing[index];
+          return AwaitingConfirmCard(
+            key: ValueKey('ongoing-${request.sessionId}'),
+            request: request,
+          );
+        }
+        final i = index - ongoing.length;
         if (i == loans.length) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -185,6 +209,21 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
       },
     );
   }
+}
+
+/// The [requests] still waiting for the student: not stale, and without a
+/// loan in [loans]. Both only matter when the event that ended the request
+/// was missed, e.g. while the phone was locked.
+List<AwaitingConfirm> ongoingRequests(
+  List<AwaitingConfirm> requests,
+  List<LoanDetail> loans,
+  DateTime now,
+) {
+  final onLoan = {for (final l in loans) ?l.assetId?.toLowerCase()};
+  return [
+    for (final r in requests)
+      if (!r.isStale(now) && !r.assetIds.any(onLoan.contains)) r,
+  ];
 }
 
 /// Overdue, missing and anomalous loans first, then the soonest due.

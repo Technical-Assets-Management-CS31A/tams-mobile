@@ -11,6 +11,9 @@ class FakeLoansRepository implements LoansRepository {
   Object? error;
   int listCalls = 0;
 
+  /// [myOpenLoans] waits for this when set, to keep a reload in flight.
+  Future<void>? listGate;
+
   /// The ids asked for from `GET /loans/{id}`, in order.
   final detailCalls = <String>[];
 
@@ -29,6 +32,7 @@ class FakeLoansRepository implements LoansRepository {
   @override
   Future<LoansPage> myOpenLoans() async {
     listCalls++;
+    if (listGate case final gate?) await gate;
     if (error case final e?) throw e;
     return LoansPage(items: [...loans], total: loans.length);
   }

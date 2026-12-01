@@ -34,10 +34,6 @@ class LoanCard extends StatelessWidget {
       if (loan.borrower case final b?)
         loan.sectionCode == null ? b : '$b (${loan.sectionCode})',
     ].where((s) => s.isNotEmpty).join(' · ');
-    final detail = brandText(
-      13,
-      color: BrandColors.muted,
-    ).copyWith(height: 1.35);
 
     return Material(
       color: Colors.white,
@@ -57,52 +53,12 @@ class LoanCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _ItemTile(color: color),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Wraps rather than cuts off.
-                        Text(
-                          loan.assetName.isEmpty ? loan.loanNo : loan.assetName,
-                          style: brandText(
-                            16,
-                            weight: FontWeight.w600,
-                            ls: -0.3,
-                          ).copyWith(height: 1.3),
-                        ),
-                        if (who.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(who, style: detail),
-                        ],
-                        if (loan.room case final room?) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.only(top: 1),
-                                child: Icon(
-                                  Icons.meeting_room_outlined,
-                                  size: 15,
-                                  color: BrandColors.faint,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Expanded(child: Text(room, style: detail)),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  LiveStatusChip(status: status),
-                ],
+              LoanCardHeader(
+                title: loan.assetName.isEmpty ? loan.loanNo : loan.assetName,
+                who: who,
+                room: loan.room,
+                color: color,
+                status: LiveStatusChip(status: status),
               ),
               if (_countdown(status) case final countdown?) ...[
                 const SizedBox(height: 14),
@@ -275,6 +231,82 @@ class LoanCard extends StatelessWidget {
             style: brandText(13, color: color).copyWith(height: 1.35),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The top of a My Loans card: the item's tile, its name, who has it and
+/// where, and its [status] pill. [color] tints the tile.
+class LoanCardHeader extends StatelessWidget {
+  const LoanCardHeader({
+    super.key,
+    required this.title,
+    required this.who,
+    required this.room,
+    required this.color,
+    required this.status,
+  });
+
+  final String title;
+
+  /// Left out when empty, as is [room] when null.
+  final String who;
+  final String? room;
+  final Color color;
+  final Widget status;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = brandText(
+      13,
+      color: BrandColors.muted,
+    ).copyWith(height: 1.35);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _ItemTile(color: color),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Wraps rather than cuts off.
+              Text(
+                title,
+                style: brandText(
+                  16,
+                  weight: FontWeight.w600,
+                  ls: -0.3,
+                ).copyWith(height: 1.3),
+              ),
+              if (who.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(who, style: detail),
+              ],
+              if (room case final room?) ...[
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.meeting_room_outlined,
+                        size: 15,
+                        color: BrandColors.faint,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(child: Text(room, style: detail)),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        status,
       ],
     );
   }

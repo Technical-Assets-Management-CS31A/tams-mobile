@@ -9,7 +9,9 @@ import '../../../../core/network/token_provider.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/utils/jwt.dart';
 import '../../../alerts/presentation/controllers/alerts_controller.dart';
+import '../../../approvals/data/models/awaiting_confirm_model.dart';
 import '../../../approvals/presentation/controllers/approvals_controller.dart';
+import '../../../approvals/presentation/controllers/awaiting_confirm_controller.dart';
 import '../../../loans/presentation/controllers/loan_detail_provider.dart';
 import '../../data/live_connection.dart';
 
@@ -21,9 +23,11 @@ const liveHubPath = '/hubs/live';
 /// approved (or coordinate, for event loans), so a check-in at the room
 /// shows at once. Staff (ADMIN, TECH_STAFF, CUSTODIAN) also join `staff`,
 /// which gets both for every item and loan, so the ones about other
-/// people's loans are skipped.
+/// people's loans are skipped. `approval.statusChanged` follows a request I
+/// was asked about, and goes to nobody else.
 const liveEvents = [
   'approval.requested',
+  'approval.statusChanged',
   'loan.created',
   'asset.statusChanged',
   'instructor.frozen',
@@ -39,7 +43,10 @@ const liveEvents = [
 /// Approvals, a freeze on the banner, a new loan or a check-in on My Loans,
 /// a warning on Alerts and My Loans, within a second.
 ///
-/// Only reloads data; pushes are what the user sees and taps
+/// `approval.statusChanged` also shows an approved request on My Loans until
+/// the student confirms it, as no list has it yet.
+///
+/// Only updates data; pushes are what the user sees and taps
 /// ([PushNotifications]), so an event never shows twice. A new request in
 /// the reloaded list opens over the whole screen (`ApprovalTakeover`). In the
 /// background the OS drops the socket and pushes take over (PRD 6.4).
@@ -188,6 +195,8 @@ class LiveUpdates {
       // The freeze banner comes with the pending list.
       case 'instructor.frozen' || 'instructor.unfrozen':
         _ref.invalidate(approvalsControllerProvider);
+      case 'approval.statusChanged':
+        _onApprovalStatus(event.data);
       // A new loan, or its item moved (At Counter, In Transit, Verified in
       // Room). `asset.statusChanged` names only the item, not the loan, so
       // the whole list is reloaded.
@@ -199,6 +208,40 @@ class LiveUpdates {
         // doesn't come with it.
         _reloadAll();
     }
+  }
+
+  /// Shows a request I approved on My Loans while the student has yet to
+  /// confirm it, and takes it off once its session ends.
+  void _onApprovalStatus(Map<String, Object?> data) {
+    final ongoing = _ref.read(awaitingConfirmProvider.notifier);
+    final sessionId = data['sessionId'];
+    if (sessionId is! String) return;
+    switch (data['status']) {
+      case 'AWAITING_CONFIRM':
+        final request = parseAwaitingConfirm(
+          data,
+          receivedAt: _ref.read(clockProvider)(),
+        );
+        if (request != null) ongoing.put(request);
+      case 'COMPLETED':
+        unawaited(_replaceWithLoans(sessionId));
+      case 'DECLINED' || 'CANCELLED' || 'EXPIRED' || 'FAILED':
+        ongoing.remove(sessionId);
+    }
+  }
+
+  /// Reloads My Loans, and only then takes the confirmed request off, so
+  /// its new loans take its place without a gap.
+  Future<void> _replaceWithLoans(String sessionId) async {
+    _reloadLoans();
+    try {
+      await _ref.read(myLoansProvider.future);
+    } catch (e) {
+      // My Loans shows the error; the request is over either way.
+      debugPrint('Could not load the confirmed loans: $e');
+    }
+    if (!_ref.mounted) return;
+    _ref.read(awaitingConfirmProvider.notifier).remove(sessionId);
   }
 
   /// False only when [event] is plainly about someone else's loan, as the

@@ -5,8 +5,11 @@ import 'package:tams_mobile/core/errors/failures.dart';
 import 'package:tams_mobile/core/network/token_provider.dart';
 import 'package:tams_mobile/core/utils/clock.dart';
 import 'package:tams_mobile/core/utils/time_format.dart';
+import 'package:tams_mobile/features/approvals/data/models/awaiting_confirm_model.dart';
+import 'package:tams_mobile/features/approvals/domain/entities/awaiting_confirm.dart';
 import 'package:tams_mobile/features/approvals/domain/entities/pending_approval.dart';
 import 'package:tams_mobile/features/approvals/presentation/controllers/approvals_controller.dart';
+import 'package:tams_mobile/features/approvals/presentation/controllers/awaiting_confirm_controller.dart';
 import 'package:tams_mobile/features/loans/data/models/loan_detail_model.dart';
 import 'package:tams_mobile/features/loans/data/repositories/loans_repository_impl.dart';
 import 'package:tams_mobile/features/loans/domain/entities/loan_detail.dart';
@@ -45,6 +48,24 @@ Map<String, Object?> _item(String id, {Object? checkedOutAt}) => {
   'graceMinutes': 15,
   'dueAt': '2026-11-18T02:45:00Z',
 };
+
+/// A request approved at [at], as `approval.statusChanged` sends it.
+AwaitingConfirm _ongoing(
+  DateTime at, {
+  Object? expiresAt,
+  List<Map<String, Object?>> items = const [
+    {'id': 'asset-a', 'assetCode': 'PRJ-0012', 'name': 'Epson Projector'},
+  ],
+}) => parseAwaitingConfirm({
+  'sessionId': 's-1',
+  'status': 'AWAITING_CONFIRM',
+  'student': {'fullName': 'Juan Cruz'},
+  'items': items,
+  'destinationRoom': {'id': 'r-1', 'code': 'CL2', 'name': 'Computer Lab 2'},
+  'classLengthMinutes': 90,
+  'expiresAt':
+      expiresAt ?? at.add(const Duration(minutes: 1)).toUtc().toIso8601String(),
+}, receivedAt: at)!;
 
 void main() {
   group('parse', () {
@@ -325,6 +346,110 @@ void main() {
       expect(find.text('History'), findsOneWidget);
     });
 
+    group('a request the student has yet to confirm', () {
+      const waiting = 'Waiting for the student to confirm';
+
+      void put(WidgetTester tester, AwaitingConfirm request) =>
+          ProviderScope.containerOf(tester.element(find.byType(MyLoansScreen)))
+              .read(awaitingConfirmProvider.notifier)
+              .put(request);
+
+      testWidgets('shows as ongoing, even with no loans', (tester) async {
+        await pump(tester, FakeLoansRepository());
+        expect(find.text('No active loans'), findsOneWidget);
+
+        put(tester, _ongoing(now));
+        await tester.pump();
+        expect(find.text('No active loans'), findsNothing);
+        expect(find.text('Ongoing'), findsOneWidget);
+        expect(find.text(waiting), findsOneWidget);
+        expect(find.text('Epson Projector'), findsOneWidget);
+        expect(find.text('PRJ-0012 · Juan Cruz'), findsOneWidget);
+        expect(find.text('Computer Lab 2 (CL2)'), findsOneWidget);
+        expect(find.text('At the counter kiosk · 1.5 h class'), findsOneWidget);
+      });
+
+      testWidgets('comes before the loans and names every item', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          FakeLoansRepository([
+            openLoan(
+              'b',
+              dueAt: now.subtract(const Duration(minutes: 5)),
+              assetName: 'Laptop',
+            ),
+          ]),
+        );
+        put(
+          tester,
+          _ongoing(
+            now,
+            items: const [
+              {'id': 'x', 'assetCode': 'PRJ-1', 'name': 'Projector'},
+              {'id': 'y', 'assetCode': 'CBL-1', 'name': 'HDMI Cable'},
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final ongoing = find.text('Projector, HDMI Cable');
+        expect(ongoing, findsOneWidget);
+        expect(
+          tester.getTopLeft(ongoing).dy,
+          lessThan(tester.getTopLeft(find.text('Laptop')).dy),
+        );
+      });
+
+      testWidgets('is never listed beside its own loan', (tester) async {
+        final repo = await pump(tester, FakeLoansRepository());
+        put(tester, _ongoing(now));
+        await tester.pump();
+        expect(find.text(waiting), findsOneWidget);
+
+        // COMPLETED was missed, but resuming the app reloads My Loans.
+        repo.loans = [openLoan('a', dueAt: now.add(const Duration(hours: 1)))];
+        ProviderScope.containerOf(tester.element(find.byType(MyLoansScreen)))
+            .invalidate(myLoansProvider);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(waiting), findsNothing);
+        expect(find.text('Due in 1 h 00 min'), findsOneWidget);
+      });
+
+      testWidgets('goes away by itself if its end was missed', (tester) async {
+        await pump(tester, FakeLoansRepository());
+        put(tester, _ongoing(now));
+        await tester.pump();
+
+        now = now.add(const Duration(seconds: 89));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(waiting), findsOneWidget);
+
+        now = now.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(waiting), findsNothing);
+        expect(find.text('No active loans'), findsOneWidget);
+      });
+
+      test('a wrong phone clock neither hides it nor keeps it for long', () {
+        Duration shownFor(Object? expiresAt) =>
+            _ongoing(now, expiresAt: expiresAt).hideAt.difference(now);
+        String from(Duration d) => now.add(d).toUtc().toIso8601String();
+
+        expect(
+          shownFor(from(const Duration(hours: -1))),
+          const Duration(seconds: 90),
+        );
+        expect(
+          shownFor(from(const Duration(hours: 1))),
+          const Duration(minutes: 5, seconds: 30),
+        );
+        expect(shownFor('junk'), const Duration(minutes: 5, seconds: 30));
+      });
+    });
+
     testWidgets('empty state', (tester) async {
       await pump(tester, FakeLoansRepository());
       expect(find.text('No active loans'), findsOneWidget);
@@ -389,6 +514,22 @@ void main() {
       token().set('someone-else');
       expect(container.read(myLoansProvider).value!.items, isEmpty);
       expect(await ids(), ['theirs']);
+    });
+
+    test('ongoing requests empty too, but not on a renewed token', () {
+      final screen = container.listen(awaitingConfirmProvider, (_, _) {});
+      container
+          .read(awaitingConfirmProvider.notifier)
+          .put(_ongoing(DateTime(2026, 11, 18, 10)));
+      token().set('renewed-token');
+      expect(container.read(awaitingConfirmProvider), hasLength(1));
+
+      // Paused on a hidden tab, with the read App does at sign-out.
+      screen.close();
+      token().clear();
+      container.read(awaitingConfirmProvider);
+      token().set('someone-else');
+      expect(container.read(awaitingConfirmProvider), isEmpty);
     });
 
     test('a renewed token does not reload', () async {

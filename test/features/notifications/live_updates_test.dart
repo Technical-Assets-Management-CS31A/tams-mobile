@@ -10,6 +10,7 @@ import 'package:tams_mobile/core/network/token_provider.dart';
 import 'package:tams_mobile/core/utils/clock.dart';
 import 'package:tams_mobile/features/alerts/presentation/controllers/alerts_controller.dart';
 import 'package:tams_mobile/features/approvals/presentation/controllers/approvals_controller.dart';
+import 'package:tams_mobile/features/approvals/presentation/controllers/awaiting_confirm_controller.dart';
 import 'package:tams_mobile/features/loans/presentation/controllers/loan_detail_provider.dart';
 import 'package:tams_mobile/features/notifications/data/live_connection.dart';
 import 'package:tams_mobile/features/notifications/presentation/controllers/live_updates.dart';
@@ -92,6 +93,22 @@ class _Harness {
 
 final _now = DateTime.utc(2026, 11, 26, 8);
 final _fresh = _jwt('user-1', _now.add(const Duration(minutes: 15)));
+
+/// An `approval.statusChanged` payload, as the backend sends it.
+Map<String, Object?> _status(String status, {String sessionId = 's-1'}) => {
+  'sessionId': sessionId,
+  'status': status,
+  'failureCode': null,
+  'student': {'id': 'st-1', 'studentNo': '2023-1', 'fullName': 'Maria Santos'},
+  'items': [
+    {'id': 'asset-a', 'assetCode': 'PRJ-0012', 'name': 'Epson Projector'},
+  ],
+  'destinationRoom': {'id': 'r-1', 'code': 'CL1', 'name': 'Computer Lab 1'},
+  'classLengthMinutes': 90,
+  'expiresAt': _now.add(const Duration(minutes: 1)).toIso8601String(),
+  'completedAt': null,
+  'loans': <Object?>[],
+};
 
 Future<_Harness> _start(WidgetTester tester) async {
   final approvals = FakeApprovalsRepository();
@@ -215,6 +232,114 @@ void main() {
     expect(h.approvals.pendingCalls, approvals + 1);
     expect(h.alerts.listedPages, hasLength(alerts));
     expect(h.loans.listCalls, loans);
+  });
+
+  group('approval.statusChanged', () {
+    List<String> ongoing(_Harness h) => [
+      for (final r in h.container.read(awaitingConfirmProvider)) r.sessionId,
+    ];
+
+    testWidgets('AWAITING_CONFIRM adds the request once, without a reload', (
+      tester,
+    ) async {
+      final h = await _start(tester);
+      h.signIn(_fresh);
+      await tester.pump();
+      final approvals = h.approvals.pendingCalls;
+      final loans = h.loans.listCalls;
+
+      expect(h.last.events_, contains('approval.statusChanged'));
+      h.last.send('approval.statusChanged', _status('AWAITING_CONFIRM'));
+      h.last.send('approval.statusChanged', _status('AWAITING_CONFIRM'));
+      await tester.pumpAndSettle();
+
+      expect(ongoing(h), ['s-1']);
+      expect(h.approvals.pendingCalls, approvals);
+      expect(h.loans.listCalls, loans);
+    });
+
+    testWidgets('an end without a loan removes only that request', (
+      tester,
+    ) async {
+      final h = await _start(tester);
+      h.signIn(_fresh);
+      await tester.pump();
+
+      for (final end in ['DECLINED', 'CANCELLED', 'EXPIRED', 'FAILED']) {
+        for (final id in ['s-2', 's-1']) {
+          h.last.send(
+            'approval.statusChanged',
+            _status('AWAITING_CONFIRM', sessionId: id),
+          );
+        }
+        await tester.pump();
+        expect(ongoing(h), ['s-1', 's-2'], reason: end);
+
+        h.last.send('approval.statusChanged', _status(end));
+        await tester.pump();
+        expect(ongoing(h), ['s-2'], reason: end);
+      }
+    });
+
+    testWidgets('COMPLETED keeps the request until its loan has loaded, '
+        'even when loan.created reloads again', (tester) async {
+      final h = await _start(tester);
+      h.signIn(_fresh);
+      await tester.pump();
+      h.last.send('approval.statusChanged', _status('AWAITING_CONFIRM'));
+      await tester.pump();
+
+      final gate = Completer<void>();
+      h.loans
+        ..listGate = gate.future
+        ..loans = [openLoan('a', dueAt: _now.add(const Duration(hours: 1)))];
+      // The order the backend sends them in.
+      h.last.send('approval.statusChanged', _status('COMPLETED'));
+      await tester.pump();
+      h.last.send('loan.created', {'approvedByUserId': 'user-1'});
+      await tester.pumpAndSettle();
+      expect(ongoing(h), ['s-1'], reason: 'the loan is still loading');
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(ongoing(h), isEmpty);
+      expect(
+        h.container.read(myLoansProvider).requireValue.items.single.id,
+        'a',
+      );
+    });
+
+    testWidgets('COMPLETED removes the request even if My Loans fails', (
+      tester,
+    ) async {
+      final h = await _start(tester);
+      h.signIn(_fresh);
+      await tester.pump();
+      h.last.send('approval.statusChanged', _status('AWAITING_CONFIRM'));
+      await tester.pump();
+
+      h.loans.error = Exception('No connection.');
+      h.last.send('approval.statusChanged', _status('COMPLETED'));
+      await tester.pumpAndSettle();
+      expect(ongoing(h), isEmpty);
+    });
+
+    testWidgets('a malformed or unknown update changes nothing', (
+      tester,
+    ) async {
+      final h = await _start(tester);
+      h.signIn(_fresh);
+      await tester.pump();
+      h.last.send('approval.statusChanged', _status('AWAITING_CONFIRM'));
+      h.last.send('approval.statusChanged');
+      h.last.send('approval.statusChanged', _status('SOMETHING_NEW'));
+      h.last.send('approval.statusChanged', {
+        'sessionId': 's-2',
+        'status': 'AWAITING_CONFIRM',
+      });
+      await tester.pumpAndSettle();
+      expect(ongoing(h), ['s-1']);
+    });
   });
 
   testWidgets('a freeze reloads the pending list, which has the banner', (

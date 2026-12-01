@@ -5,6 +5,7 @@ import 'core/network/token_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/approvals/presentation/controllers/approval_takeover.dart';
 import 'features/approvals/presentation/controllers/approvals_controller.dart';
+import 'features/approvals/presentation/controllers/awaiting_confirm_controller.dart';
 import 'features/loans/presentation/controllers/loan_detail_provider.dart';
 import 'features/notifications/presentation/controllers/live_updates.dart';
 import 'features/notifications/presentation/controllers/push_notifications.dart';
@@ -35,6 +36,7 @@ class _AppState extends ConsumerState<App> {
       if (signedIn) return;
       ref
         ..read(approvalsControllerProvider)
+        ..read(awaitingConfirmProvider)
         ..read(myLoansProvider);
     });
   }
